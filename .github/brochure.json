@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "library",
+  "tagline": "Set a key once. Every app on the machine sees it.",
+  "summary": "MindAttic.Vault gives every .NET app one IConfiguration-backed home for API keys and settings, plus a native desktop app where all of them are edited in one place.",
+  "pitchTitle": "One home for every key and setting",
+  "pitch": [
+    "Every app that talks to an LLM, a broker or an FTP server ends up hand-rolling the same `Load()`, `Save()` and environment-variable plumbing, and every user ends up pasting the same API key into five settings screens. Vault replaces all of it with one library and one place on disk: `%APPDATA%\\MindAttic`.",
+    "The library plugs into standard `IConfiguration`. Local files, environment variables and any configuration provider you wire upstream all surface the same `MindAttic:Vault` shape, so the code that reads `llm.GetKey(\"claude\")` on your laptop runs unchanged in a container fed by environment variables.",
+    "**MindAttic.Vault.Desktop** is the companion WPF app. Each MindAttic app describes its settings with a few attributes, and Vault.Desktop renders a tab for it: its settings, the keys it uses, and a shared key pool with several keys per provider you can switch between when one stops working. An app's cog opens Vault.Desktop straight at its tab through the `mindattic-vault://` link.",
+    "It is deliberately small: no server, no network listener, no Azure SDK in the core package. It is a resolution and projection layer over sources you already own."
+  ],
+  "audience": [
+    { "title": ".NET developers juggling API keys", "text": "Inject `LlmCredentialResolver` and stop writing per-app key loaders, overlays and fallbacks." },
+    { "title": "Teams shipping the same code everywhere", "text": "Laptop, CI and container read secrets through the same schema with no code change between them." },
+    { "title": "People running many MindAttic apps", "text": "Enter a key once in Vault.Desktop and every app on the machine picks it up." },
+    { "title": "App authors who want a settings screen for free", "text": "Annotate one settings class and Vault.Desktop builds the editor, defaults and validation for you." }
+  ],
+  "features": [
+    { "title": "One schema, every source", "text": "Local files, environment variables (`MindAttic__Vault__LLM__claude__apiKey`) and upstream providers all resolve into the same `MindAttic:Vault` tree. Section names live in `VaultConfigurationKeys`, never as loose strings." },
+    { "title": "Config first, file fallback", "text": "`LlmCredentialResolver` and `BrokerCredentialResolver` walk `IConfiguration`, then the writable file store, then null. The first non-blank value wins and writes always land in the file store." },
+    { "title": "Read-only where it matters", "text": "`ConfigurationCredentialStore` throws on every write, so a deployed app can never mutate its own secrets." },
+    { "title": "Key pools and per-app keys", "text": "`IRotatingKeyStore` keeps several labelled keys per provider in priority order. `AppScopedCredentialStore` lets one app use its own key without changing what any other app resolves." },
+    { "title": "Writes that survive a crash", "text": "Every store writes atomically (temp file plus `File.Replace`), takes cross-process locks, recovers from malformed files, and copies a corrupt `providers.json` aside before replacing it." },
+    { "title": "Typed per-app settings", "text": "`JsonSettingsStore<T>` loads, saves and updates roaming or local JSON settings with sync and async APIs, serialized writes, and a strict loader for callers that must never save over unreadable data." },
+    { "title": "A settings editor for every app", "text": "`[SettingsApp]`, `[Setting]`, `[SettingRange]` and `[UsesCredential]` describe an app once. Vault.Desktop turns that into a tab with grouped fields, shipped defaults and the keys the app needs." },
+    { "title": "DI in one line", "text": "`AddMindAtticVault()` for console and desktop apps, `AddMindAtticVault(configuration)` for web and worker hosts, `AddVaultAppSettings<T>(\"MyApp\")` for a roaming settings store." },
+    { "title": "Documented to the last overload", "text": "Every public type ships XML doc comments, and an NUnit 4 suite covers each one without ever touching your real `%APPDATA%`." }
+  ],
+  "stepsTitle": "From key to code",
+  "steps": [
+    { "title": "Reference the package", "text": "Add `MindAttic.Vault` (net9.0 and net10.0) to your project." },
+    { "title": "Wire the configuration", "text": "Call `AddMindAtticVaultFiles()` on your configuration builder and `AddMindAtticVault(builder.Configuration)` on your services." },
+    { "title": "Store the key once", "text": "Enter it in Vault.Desktop, edit `%APPDATA%\\MindAttic\\LLM\\providers.json`, or set an environment variable on the host." },
+    { "title": "Inject and read", "text": "Take `LlmCredentialResolver` in a constructor and call `GetKey(\"claude\")`." }
+  ],
+  "quickstart": {
+    "title": "Wire it into a host",
+    "text": "The same two calls work for a web app, a worker or a desktop host.",
+    "lang": "csharp",
+    "code": "using MindAttic.Vault.Configuration;\nusing MindAttic.Vault.DependencyInjection;\n\nvar builder = WebApplication.CreateBuilder(args);\n\nbuilder.Configuration\n    .AddJsonFile(\"appsettings.json\", optional: true)\n    .AddMindAtticVaultFiles()      // %APPDATA%\\MindAttic\\...\n    .AddEnvironmentVariables();\n\nbuilder.Services.AddMindAtticVault(builder.Configuration);\n\n// later, in any service:\n// public class MyService(LlmCredentialResolver llm)\n// {\n//     public string? Claude => llm.GetKey(\"claude\");\n// }"
+  },
+  "stack": ["C#", ".NET 9", ".NET 10", "Microsoft.Extensions.Configuration", "WPF", "NUnit 4"],
+  "ecosystem": {
+    "text": [
+      "Vault is the settings and secrets layer under almost every MindAttic app. Fifteen repos reference the package, among them MindAttic.Legion, MindAttic.Launcher, MindAttic.Psst, MindAttic.Deploy and MindAttic.Authentication.",
+      "Apps never ask the user for a key on their own screens any more: their cog opens Vault.Desktop at their tab, and the key they need is already in the shared pool."
+    ],
+    "related": [
+      { "name": "MindAttic.Legion", "text": "Multi-provider LLM voting that reads its keys from Vault" },
+      { "name": "MindAttic.Launcher", "text": "Pushes each agent CLI's key from Vault into its environment" },
+      { "name": "MindAttic.Psst", "text": "Notifier whose SMTP login lives in a Vault bucket" },
+      { "name": "MindAttic.Deploy", "text": "Takes its FTP credentials straight from FtpCredentialStore" },
+      { "name": "MindAttic.Components", "text": "The WPF controls Vault.Desktop is built from" }
+    ]
+  },
+  "status": {
+    "stage": "Active development",
+    "headline": "Library at 9.0.0; Vault.Desktop 1.0 nearly there",
+    "text": "Every MindAttic app has moved its settings and keys into Vault, and all 24 app manifests open their tab through `mindattic-vault://`. The remaining work removes the retired Azure profile so the desktop app and the docs describe one local-only system.",
+    "milestone": "Vault Desktop 1.0, local only: one library and one desktop app, with no Azure code left in the solution."
+  },
+  "callToAction": "Stop pasting the same key into every app",
+  "license": "MIT"
+}
