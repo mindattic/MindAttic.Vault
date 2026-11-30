@@ -17,6 +17,13 @@ if [ "${SKIP_LLM_KEY_CHECK:-0}" = "1" ]; then
   exit 0
 fi
 
+# A docs-only commit can't break a key, so it never waits on the live key check (M.VALT-T218).
+code_changes=$(git diff --cached --name-only --diff-filter=ACMRD | grep -v -E '^docs/|^\.githooks/|\.md$' || true)
+if [ -z "$code_changes" ]; then
+  echo "pre-commit: docs-only commit — skipping live LLM key validation."
+  exit 0
+fi
+
 echo "pre-commit: validating trusted LLM panel keys via the Vault chain (live)…"
 if dotnet test MindAttic.Vault.Tests -c Release \
       --filter "Category=LiveKeysTrusted" \

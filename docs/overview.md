@@ -81,5 +81,9 @@ dotnet pack MindAttic.Vault\MindAttic.Vault.csproj -c Release -o C:\LocalNuGet
 `R:\MindAttic\Apps\MindAttic.Vault`, and the Release build installs to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` and
 registers the `mindattic-vault://` handler. Vault is not deployed to Azure or Hetzner.
 
+The pre-commit hook (`.githooks/pre-commit`) checks the trusted LLM keys live and blocks a code commit while one is
+dead. A commit that only touches `docs/`, Markdown or `.githooks/` skips the check (M.VALT-T218);
+`SKIP_LLM_KEY_CHECK=1` remains the offline bypass.
+
 The full API reference for the library is in the XML doc comments (`MindAttic.Vault.xml`) and in the README history
 before it became a pointer (MAT-T355).
