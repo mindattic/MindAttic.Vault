@@ -32,9 +32,9 @@ are edited (RFC 0003, "LAMP").
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | M.VALT-T129 Retire Azure profile | Vault.Desktop and the solution carry no Azure code | M.VALT-T131 Local-only Desktop profile (990), M.VALT-T132 Delete Azure projects (980) |
-| 800 | M.VALT-T130 Local-only documentation | README pointer, overview and BIBLE match the shipped local-only system | M.VALT-T133 README current (890), M.VALT-T134 BIBLE current (880) |
-| 700 | M.VALT-T161 Main builds and passes | The Desktop and Ecosystem regressions from the 2026-11-28 gate run are fixed | M.VALT-T162 Desktop regressions fixed (790), M.VALT-T163 Ecosystem suite reads real files (780) |
+| 1000 | M.VALT-T200 Vault owns every credential | The LLM Health Dashboard, every major provider cataloged, Vault the only key source | M.VALT-T201 Every major provider cataloged (1090), T202 Check and diagnose every key (1080), T203 LLM Health Dashboard (1070), T204 Vault is the only key source (1060) |
+| 900 | M.VALT-T129 Vault runs local-only | One Local profile, no Azure projects, docs that describe the local system | M.VALT-T131 Local-only Desktop profile (990), M.VALT-T132 Delete Azure projects (980), M.VALT-T133 Overview describes local-only Vault (890), M.VALT-T134 BIBLE describes local-only Vault (880) |
+| 700 | M.VALT-T161 Vault Desktop 1.0 released | The milestone's closing epic: defects closed, ecosystem checks on real files, polished, deployed, signed off | M.VALT-T162 Desktop defects closed (790), M.VALT-T163 Ecosystem checks read real files (780), M.VALT-T215 Polish and release Desktop 1.0 (690) |
 
 The whole product, built and unbuilt, is in [`SPEC.md`](SPEC.md). After this milestone comes MS-93, "MindAttic.Vault
 on nuget.org" (epic M.VALT-T195, priority 600), the finished product.
@@ -62,3 +62,6 @@ export, User Secrets, open-ended sweeps) are on the spec's **Never in the produc
   three regression fixes); spec: 44 built stories in five closed epics (M.VALT-T164..T194), MS-26 tasks 8, MS-93
   stories 2. New epic M.VALT-T161 (700) joins MS-26; the 21 auto-filed per-test failures became three fixes
   (M.VALT-T138, T142, T143). M.VALT-T128 (the reset's job ticket) is left to its owner.
+- 2026-11-30 — MAT-T462 source-to-sea pass (MAT-T463): the documentation bucket M.VALT-T130 dissolved into
+  M.VALT-T129 (now "Vault runs local-only"); M.VALT-T161 became the closing "Vault Desktop 1.0 released" epic with
+  the missing polish-and-release feature M.VALT-T215; M.VALT-T200 (priority 1000) heads the milestone.

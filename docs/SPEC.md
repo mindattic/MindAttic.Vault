@@ -10,6 +10,10 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+**Place in the ecosystem:** Vault is the platform owner of **credentials and settings** (`docs/ECOSYSTEM.md` §2.1):
+every key and setting in every repo resolves through it, and its LLM Health Dashboard is where every key is checked and
+fixed.
+
 MindAttic.Vault is the one home for keys and settings across every MindAttic app. The `MindAttic.Vault` library gives
 each app one `IConfiguration`-backed pipeline for API keys, broker credentials, tokens and per-app settings, with
 `%APPDATA%\MindAttic` as the single local source of truth. `MindAttic.Vault.Desktop.Wpf` is the one native app where
@@ -254,8 +258,60 @@ The one native app where keys, credential groups and every app's settings are ed
   As the owner, I want every app to open its Vault.Desktop tab from its cog and keep no settings screen of its own.
   Evidence: `docs/lamp-migration.md`.
 
-### E6. Retire Azure profile — M.VALT-T129 — MS-26
-Vault.Desktop and the solution carry no Azure code.
+### E10. Vault owns every credential — M.VALT-T200 — MS-26 (priority 1000, runs first)
+Vault is the one place every LLM and API key lives, is checked and is fixed: the LLM Health Dashboard shows every
+provider at a glance, and nothing in the workspace reads a key from anywhere else. Provider data:
+`docs/research/llm-provider-catalog.md` (Artificial Analysis top 10, then tier 2).
+
+#### F10.1 Every major provider cataloged — M.VALT-T201 — MS-26
+- **S10.1.1 Catalog the top 10 and tier 2** — M.VALT-T205 — MS-26
+  As the owner, I want every major LLM provider in the catalog with its check call, balance call, error codes and fix
+  URLs, so that adding a key is all it takes to monitor it.
+  Acceptance: Given a provider from the research file, when Vault loads the catalog, then it has a base URL, auth
+  style, key-check request, keys URL and billing URL.
+- **S10.1.2 Verify catalog cells live** — M.VALT-T206 — MS-26
+  Acceptance: Given a stored key, when its entry is verified, then each unverified cell is confirmed or corrected and
+  dated.
+
+#### F10.2 Check and diagnose every key — M.VALT-T202 — MS-26
+- **S10.2.1 Generic probe with overrides** — M.VALT-T207 — MS-26
+  As the owner, I want one probe that checks any provider's key without spending tokens.
+  Acceptance: Given any cataloged provider, when its key is checked, then one catalog-driven request runs (Anthropic,
+  Cohere and DeepSeek use their own request; Perplexity is marked "can't be checked for free").
+- **S10.2.2 Plain-words diagnosis** — M.VALT-T208 — MS-26
+  Acceptance: Given a failed check, when it is classified, then it reads as one of: key invalid or revoked, account
+  not found, out of credits, spend cap reached, rate limited, wrong region or platform, blocked; with the fix URL.
+- **S10.2.3 Balances where providers expose them** — M.VALT-T209 — MS-26
+  Acceptance: Given DeepSeek, Kimi, OpenRouter (or xAI with a stored management key), when checked, then the balance
+  shows, and a balance at or below zero reads "out of credits".
+
+#### F10.3 LLM Health Dashboard — M.VALT-T203 — MS-26 (S10.3.1 requires S10.2.2; S10.3.3 requires S10.3.1-2)
+- **S10.3.1 Keys and credits screen** — M.VALT-T210 — MS-26
+  As the owner, I want one screen with every provider's status, balance, problem, Fix button and ready-to-run curl
+  command, so that I never chase keys app by app.
+  Acceptance: Given the dashboard, when I press Check all, then every row shows its verdict, and Fix opens the right
+  keys or billing page.
+- **S10.3.2 Flag keys outside Vault** — M.VALT-T211 — MS-26
+  Acceptance: Given an LLM key in an environment variable, when the dashboard checks, then it is listed as a problem
+  with its removal command.
+- **S10.3.3 Dashboard docs** — M.VALT-T212 — MS-26
+
+#### F10.4 Vault is the only key source — M.VALT-T204 — MS-26
+- **S10.4.1 Resolver reads Vault only** — M.VALT-T213 — MS-26
+  Acceptance: Given an environment variable and a Vault key for the same provider, when an app resolves the key, then
+  the Vault key is used and the variable is ignored.
+- **S10.4.2 Remove off-Vault machine keys** — M.VALT-T214 — MS-26 (requires S10.4.1, Legion M.LEGN-T130 and
+  Prose PRS-T1405: every consumer reads Vault before the variables go)
+- **S10.4.3 Device keys provisioned from Vault** — M.VALT-T217 — MS-26
+  As the owner, I want Vault to write a device's key file at provisioning time, so that no device config in any repo
+  (Hardware.Claudia) carries a key. Acceptance: Given a device profile, when it is provisioned, then its key file is
+  written from the Vault store and nothing with a key is committed.
+- Related work in other repos: Legion reads credentials only from Vault and checks health through Vault's probe
+  (M.LEGN-T129..T131, which also fixes Legion's Kimi endpoint to api.moonshot.ai); Prose's own LLM clients move onto
+  Legion (PRS-T1405); Hardware.Claudia gets its device keys from Vault (HC-T45).
+
+### E6. Vault runs local-only — M.VALT-T129 — MS-26
+Vault.Desktop has one Local profile, no Azure projects remain, and the docs describe the local system.
 
 #### F6.1 Local-only Desktop profile — M.VALT-T131 — MS-26
 - Task: **Remove Vault.Desktop Azure profile** — M.VALT-T126.
@@ -266,24 +322,33 @@ Vault.Desktop and the solution carry no Azure code.
 - Task: **Delete Vault.Desktop.Azure projects** — M.VALT-T135.
   Acceptance: `MindAttic.Vault.slnx` builds with no Azure project or package reference.
 
-### E7. Local-only documentation — M.VALT-T130 — MS-26
-#### F7.1 README current — M.VALT-T133 — MS-26
+#### F6.3 Overview describes local-only Vault — M.VALT-T133 — MS-26
 - Task: **README pointer to docs wiki** — M.VALT-T156 (README becomes the generated pointer; content lives in
   `docs/overview.md`).
 - Task: **Overview describes the local-only system** — M.VALT-T13 (after M.VALT-T135).
-#### F7.2 BIBLE current — M.VALT-T134 — MS-26
+#### F6.4 BIBLE describes local-only Vault — M.VALT-T134 — MS-26
 - Task: **Rewrite BIBLE for local-only Vault** — M.VALT-T136.
 
-### E8. Main builds and passes — M.VALT-T161 — MS-26
-#### F8.1 Desktop regressions fixed — M.VALT-T162 — MS-26
+(E7 "Local-only documentation", M.VALT-T130, was a documentation bucket: dissolved by MAT-T462, its two features moved
+here.)
+
+### E8. Vault Desktop 1.0 released — M.VALT-T161 — MS-26 (the milestone's closing epic)
+#### F8.1 Desktop defects closed — M.VALT-T162 — MS-26
 - Task: **Credentials save leaves nothing beside the file** — M.VALT-T138.
 - Task: **Equal-width tabs re-apply on growth** — M.VALT-T142.
-#### F8.2 Ecosystem suite reads real files — M.VALT-T163 — MS-26
+#### F8.2 Ecosystem checks read real files — M.VALT-T163 — MS-26
 - Task: **Ecosystem tests accept a UTF-8 BOM** — M.VALT-T143.
+#### F8.3 Polish and release Desktop 1.0 — M.VALT-T215 — MS-26
+- **S8.3.1 Desktop 1.0 released with sign-off** — M.VALT-T216 — MS-26 (requires E10, E6, F8.1, F8.2)
+  As the owner, I want Vault.Desktop 1.0 deployed to R: with current docs and the LLM Health Dashboard working, so
+  that I sign off the local-only release.
+  Acceptance: Given every MS-26 feature closed, when Release is deployed to `R:\MindAttic\Apps\MindAttic.Vault`, then
+  it starts, the dashboard checks every key, and the owner signs off.
 
 ### E9. Public package — M.VALT-T195 — MS-93
 #### F9.1 nuget.org release — M.VALT-T196 — MS-93
-- **S9.1.1 Publish Vault to nuget.org** — M.VALT-T197 — MS-93
+- **S9.1.1 Publish Vault to nuget.org** — M.VALT-T197 — MS-93 (requires S8.3.1, the end of MS-26; Legion's
+  nuget.org release M.LEGN-T68 requires this)
   As a .NET developer outside the workspace (and as MindAttic.Legion's nuget.org release), I want to install
   MindAttic.Vault from nuget.org at its current major, so that I need not pack it from source.
   Acceptance:
@@ -311,8 +376,11 @@ Vault.Desktop and the solution carry no Azure code.
 - **Versioning:** whole-number majors; a public-surface change bumps the major (HOUSE-LAW-1).
 
 ## 6. Interfaces and dependencies
-- **Uses:** `Microsoft.Extensions.Configuration`/`DependencyInjection`/`Options` 9.0.0; MindAttic.Components
-  (Vault.Desktop UI).
+- **Platform concerns it uses (ECOSYSTEM §2.1):** UI controls: MindAttic.Components (Vault.Desktop); shipping:
+  `run.ps1` over Agency's deploy-lib (R:\MindAttic\Apps); the plan: MindAttic.Tickets. Libraries:
+  `Microsoft.Extensions.Configuration`/`DependencyInjection`/`Options` 9.0.0.
+- **Concern it owns:** credentials and settings. No other repo reads a key from env vars, app config or device files
+  (E10, M.VALT-T200); Legion's credential and health code calls Vault (M.LEGN-T129).
 - **Used by:** every MindAttic app that reads keys or settings (Automata, IdiotProof, JobHunt, MediaButler,
   Authentication, Deploy, IdeaCms, Launcher, Legion, Psst, OpenCredentials, Prose, TaxRateCollector, ThinkTank, Tutor
   and the manifest-declaring apps). Contract: the `MindAttic:Vault` schema, the bucket files, the manifest attributes
@@ -330,3 +398,5 @@ MS-93 is the finished product. The queue runs E6 to E9 top to bottom.
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from README, BIBLE, RFC 0003, lamp-migration.md, the code and the ticket history; built work recorded as closed epics E1–E5 (M.VALT-T164..T194); 21 per-test failure tickets merged into three fixes under the new epic E8; nuget.org publish (README's one stated limitation, and a prerequisite of Legion's nuget.org release) is the second and final milestone, MS-93 (E9, M.VALT-T195..T199). The docs define no other finished-product work. | MAT-T367 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 7 renamed (E6 to an outcome, E8 to the closing "Vault Desktop 1.0 released" epic, F10.1, F10.3 and the E7/E8 features), 1 bucket dissolved (M.VALT-T130 into E6), 11 requires added (4 cross-repo: Legion, Prose), MS-26's missing polish-and-release feature added (M.VALT-T215/T216), device-provisioning story added for Hardware.Claudia (M.VALT-T217) | MAT-T463 |
+| 2026-11-30 | E10 Vault owns every credential: LLM Health Dashboard, every major provider cataloged (Artificial Analysis top 10 + tier 2), Vault the only key source for Legion and every app (owner request) | M.VALT-T200 |
