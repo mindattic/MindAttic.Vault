@@ -10,13 +10,25 @@ public enum ProviderCategory { Llm, Broker, Media, Tts, Other }
 /// <param name="Bucket">Credential bucket folder under <c>%APPDATA%\MindAttic\</c> holding its keys (LLM for every API key except brokers).</param>
 /// <param name="KeyPageUrl">Where to get a key, or null.</param>
 /// <param name="Aliases">Other ids that mean the same provider (merged on read).</param>
+/// <param name="BaseUrl">The provider's API base URL, or null when not yet researched (M.VALT-T200).</param>
+/// <param name="AuthStyle">How the key goes on the wire (e.g. <c>Bearer</c>, <c>x-api-key</c>), or null.</param>
+/// <param name="KeyCheckRequest">A cheap request that proves a key works (e.g. <c>GET /v1/models</c>), or null.</param>
+/// <param name="BalanceRequest">The request that reads remaining credit, or null when the provider has none.</param>
+/// <param name="ErrorCodeMap">How to tell invalid key, no credits, spend cap and rate limit apart by status/code, or null.</param>
+/// <param name="BillingUrl">Where to see or top up billing, or null when only <see cref="KeyPageUrl"/> is known.</param>
 public sealed record ProviderInfo(
     string Id,
     string DisplayName,
     ProviderCategory Category,
     string Bucket,
     string? KeyPageUrl,
-    IReadOnlyList<string> Aliases);
+    IReadOnlyList<string> Aliases,
+    string? BaseUrl = null,
+    string? AuthStyle = null,
+    string? KeyCheckRequest = null,
+    string? BalanceRequest = null,
+    string? ErrorCodeMap = null,
+    string? BillingUrl = null);
 
 /// <summary>
 /// The one list of providers for the whole workspace. Aliases (<c>anthropic</c>, <c>google</c>,
@@ -30,13 +42,37 @@ public static class ProviderCatalog
     public static IReadOnlyList<ProviderInfo> All { get; } = new ProviderInfo[]
     {
         // claude-api: the id Legion 24 used for Claude; LLM\providers.json still holds an entry under it (M.VALT-T70).
-        new("claude",     "Claude",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.anthropic.com/settings/keys", new[] { "anthropic", "claude-api" }),
-        new("openai",     "OpenAI",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.openai.com/api-keys", Array.Empty<string>()),
-        new("gemini",     "Gemini",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://aistudio.google.com/app/apikey", new[] { "google" }),
-        new("deepseek",   "DeepSeek",   ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.deepseek.com/api_keys", Array.Empty<string>()),
-        new("kimi",       "Kimi",       ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.moonshot.ai/console/api-keys", new[] { "moonshot" }),
+        new("claude",     "Claude",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.anthropic.com/settings/keys", new[] { "anthropic", "claude-api" },
+            BaseUrl: "https://api.anthropic.com", AuthStyle: "x-api-key (or Bearer) + anthropic-version",
+            KeyCheckRequest: "GET /v1/models", BalanceRequest: null,
+            ErrorCodeMap: "401 authentication_error (key invalid); 402 billing_error (no credits); 403 permission_error; 429 rate_limit_error; 429 with error.details.error_code: enforced_spend_limit_reached = spend cap (no retry-after); 400 = user-set spend limit",
+            BillingUrl: null),
+        new("openai",     "OpenAI",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.openai.com/api-keys", Array.Empty<string>(),
+            BaseUrl: "https://api.openai.com/v1", AuthStyle: "Bearer",
+            KeyCheckRequest: "GET /v1/models", BalanceRequest: null,
+            ErrorCodeMap: "401 invalid key / wrong org / IP; 429 error.code credit_balance_exhausted (no credits) or organization_spend_limit_exceeded; else rate limit (Retry-After)",
+            BillingUrl: null),
+        new("gemini",     "Gemini",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://aistudio.google.com/app/apikey", new[] { "google" },
+            BaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", AuthStyle: "Bearer (native: x-goog-api-key)",
+            KeyCheckRequest: "GET /v1beta/openai/models", BalanceRequest: null,
+            ErrorCodeMap: "400 INVALID_ARGUMENT / API_KEY_INVALID (key invalid, seen live); 403 PERMISSION_DENIED (leaked key, unpaid billing, verification); 402 depleted prepay; 429 RESOURCE_EXHAUSTED",
+            BillingUrl: null),
+        new("deepseek",   "DeepSeek",   ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.deepseek.com/api_keys", Array.Empty<string>(),
+            BaseUrl: "https://api.deepseek.com", AuthStyle: "Bearer",
+            KeyCheckRequest: "GET /user/balance (doubles as the balance check)", BalanceRequest: "GET /user/balance: is_available, balance_infos[].total_balance, currency",
+            ErrorCodeMap: "401 key invalid; 402 insufficient balance; 429 rate limit",
+            BillingUrl: null),
+        new("kimi",       "Kimi",       ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://platform.moonshot.ai/console/api-keys", new[] { "moonshot" },
+            BaseUrl: "https://api.moonshot.ai/v1", AuthStyle: "Bearer",
+            KeyCheckRequest: "GET /v1/models", BalanceRequest: "GET /v1/users/me/balance: data.available_balance (<= 0 blocks calls), data.cash_balance (may be negative)",
+            ErrorCodeMap: "401 also when a .ai platform key is used on .com or the reverse",
+            BillingUrl: null),
         new("mistral",    "Mistral",    ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.mistral.ai/api-keys", Array.Empty<string>()),
-        new("grok",       "Grok",       ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.x.ai", new[] { "xai" }),
+        new("grok",       "Grok",       ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.x.ai", new[] { "xai" },
+            BaseUrl: "https://api.x.ai/v1", AuthStyle: "Bearer",
+            KeyCheckRequest: "GET /v1/models", BalanceRequest: "GET https://management-api.x.ai/v1/billing/teams/{team_id}/prepaid/balance (needs a management key); total.val = USD cents",
+            ErrorCodeMap: "400 wrong key; 401 missing header; 403 blocked; 429 rate limit",
+            BillingUrl: null),
         new("groq",       "Groq",       ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://console.groq.com/keys", Array.Empty<string>()),
         new("perplexity", "Perplexity", ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://www.perplexity.ai/settings/api", Array.Empty<string>()),
         new("cohere",     "Cohere",     ProviderCategory.Llm,    LlmCredentialStore.Bucket, "https://dashboard.cohere.com/api-keys", Array.Empty<string>()),
@@ -53,6 +89,7 @@ public static class ProviderCatalog
         new("kling",      "Kling AI",   ProviderCategory.Other,  LlmCredentialStore.Bucket, null, Array.Empty<string>()),
         new("runway",     "Runway",     ProviderCategory.Other,  LlmCredentialStore.Bucket, "https://dev.runwayml.com/", Array.Empty<string>()),
         new("usps",       "USPS",       ProviderCategory.Other,  LlmCredentialStore.Bucket, "https://developers.usps.com/", Array.Empty<string>()),
+        new("meshy-ai",   "Meshy.Ai",   ProviderCategory.Other,  LlmCredentialStore.Bucket, "https://www.meshy.ai/developers/keys", Array.Empty<string>()),
         new("alpaca",     "Alpaca",     ProviderCategory.Broker, BrokerCredentialStore.Bucket, "https://app.alpaca.markets/paper/dashboard/overview", Array.Empty<string>()),
         new("elevenlabs", "ElevenLabs", ProviderCategory.Tts,    LlmCredentialStore.Bucket, "https://elevenlabs.io/app/settings/api-keys", Array.Empty<string>()),
         new("jellyfin",   "Jellyfin",   ProviderCategory.Media,  LlmCredentialStore.Bucket, null, Array.Empty<string>()),
