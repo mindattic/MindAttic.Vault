@@ -4,7 +4,7 @@ project: MindAttic.Vault
 code: M.VALT
 layer: bible
 status: living
-updated: 2026-10-03
+updated: 2026-12-01
 ---
 
 # MindAttic.Vault — Project Bible
@@ -12,16 +12,18 @@ updated: 2026-10-03
 > README.md says how to build/run and consume the package; this says how to think about the system.
 
 ## 1. The one sentence {#M.VALT-§1}
-MindAttic.Vault is a cloud-native credentials-and-settings library for .NET that gives every
-MindAttic host **one `IConfiguration`-backed pipeline** for API keys, broker tokens, and per-app
-preferences — with the `%APPDATA%\MindAttic` file store as the single local source of truth and
-Azure App Service Application Settings / Key Vault as the production source, with no code change
-between environments.
+MindAttic.Vault is a credentials-and-settings library for .NET that gives every MindAttic host
+**one `IConfiguration`-backed pipeline** for API keys, broker tokens, and per-app preferences —
+with the `%APPDATA%\MindAttic` file store as the single local source of truth for every MindAttic
+host, which now runs local-only (Azure was decommissioned 2026-11-26, MAT-T297); a host outside
+MindAttic can still wire its own `IConfiguration` source upstream (Key Vault, App Configuration,
+...) with no code change to Vault.
 
 ## 2. The product promise {#M.VALT-§2}
 - **One schema, every source.** Secrets are defined once under `MindAttic:Vault` and resolve
-  identically from the local APPDATA store, environment variables, App Service Application
-  Settings, and Azure Key Vault.
+  identically from the local APPDATA store and environment variables; Vault itself runs
+  local-only now that Azure is decommissioned (MAT-T297, [docs/RELEASE.md](RELEASE.md)), though any
+  `IConfiguration` source a host wires upstream still resolves with no code change.
 - **Cloud-native by default, zero Azure SDK in the core.** Vault reads through `IConfiguration`;
   callers wire `AddAzureKeyVault(...)` (or AWS/GCP equivalents) upstream and Vault picks the
   values up — no vendor lock-in in the package itself.
@@ -47,8 +49,9 @@ between environments.
   value can never mask a freshly-rotated key.
 - **NOT a runtime secret writer in production.** `ConfigurationCredentialStore` throws on writes;
   production deploys never mutate secrets at runtime.
-- **NOT a UI.** It is a class library with no DOM. The companion `MindAttic.Vault.Dashboard`
-  (see [M.VALT-§7](#M.VALT-§7)) is a separate, in-progress app, not part of the published package.
+- **NOT a UI.** It is a class library with no DOM. `MindAttic.Vault.Desktop.Wpf` is the one native
+  app where keys and settings are edited (see [M.VALT-§4.1](#41-projects)); `MindAttic.Vault.Dashboard`
+  is out of scope (see [M.VALT-§4.1](#41-projects)). Neither is part of the published package.
 
 ## 4. Architecture canon {#M.VALT-§4}
 
@@ -79,15 +82,23 @@ appsettings → `AddMindAtticVaultFiles`) → file fallback → null. First non-
 short-circuits.
 
 ### 4.1 Projects
-- **`MindAttic.Vault`** — the published library (`net9.0;net10.0`, `<Version>5.0.0</Version>`,
+- **`MindAttic.Vault`** — the published library (`net9.0;net10.0`, `<Version>9.0.0</Version>`,
   `PackageId=MindAttic.Vault`). The only thing in the NuGet artifact. The csproj `<Version>` is the
   authoritative version; prose never overrides it.
 - **`MindAttic.Vault.Tests`** — NUnit suite (`net10.0`), `InternalsVisibleTo` target. Not packable.
-- **`MindAttic.Vault.Dashboard`** — Blazor LLM-health-monitor app (`net10.0`, Sdk.Web), references
-  the `MindAttic.Vault` library in this repo by project reference (guarded by
-  `DashboardProjectReferenceTests`), the `MindAttic.Legion 26.0.0` package and the Azure Key
-  Vault configuration packages. **NOT in `MindAttic.Vault.slnx`; no test project; NOT part of the
-  package.** See [M.VALT-§7](#M.VALT-§7) and [RFC 0001](rfc/0001-llm-health-dashboard.md).
+- **`MindAttic.Vault.Desktop.Core`** — platform-agnostic app logic for Vault.Desktop (`net10.0`),
+  `InternalsVisibleTo MindAttic.Vault.Desktop.Tests`. References `MindAttic.Vault`. Not packable;
+  not part of the package.
+- **`MindAttic.Vault.Desktop.Wpf`** — RFC 0003 ("LAMP"): the one native app (`net10.0-windows`,
+  WPF, `<Version>1.0.0</Version>`) where every MindAttic app's settings and keys are edited. Never
+  network-exposed (no Kestrel, no WebView, no HTTP server); deployed by `run.ps1` to
+  `R:\MindAttic\Apps\MindAttic.Vault\{Debug,Release}` and installed with the `mindattic-vault://`
+  handler. References `MindAttic.Vault` and `MindAttic.Vault.Desktop.Core`. Not packable; not part
+  of the package.
+- **`MindAttic.Vault.Dashboard`** — the RFC 0001 Blazor LLM-health-monitor app. **Out of scope**:
+  Azure was decommissioned (MAT-T297) and the Dashboard is on the "Never in the product" list
+  (SPEC.md §2.2); Vault.Desktop's own key health covers the need and the folder's retirement is
+  the owner's call. **NOT in `MindAttic.Vault.slnx`; NOT part of the package.**
 
 ### 4.2 Domain model (NOUNS)
 - **Bucket** — a credential category whose folder name equals its config section
@@ -201,34 +212,21 @@ host that resolves through `Environment.SpecialFolder` never resolves anywhere e
 environment dependency is injectable so each platform branch is tested from any OS.
 
 ## 6. Verified state {#M.VALT-§6}
-Evidence captured 2026-10-03 on `main`.
-
-- **Build:** `dotnet build MindAttic.Vault.slnx` → clean for both `net9.0` and `net10.0`. ✅
-- **Tests:** `dotnet test MindAttic.Vault.slnx` → **Failed: 0, Passed: 292, Total: 292** (exit 0).
-  `LiveKeyValidationTests` (incl. `TrustedPanel_EveryKeyAuthenticatesLive`) is `[Explicit]` — it
-  hits real provider APIs and is skipped by a normal run. ✅
-- **Coverage surface (proven):** every public type has NUnit coverage — `VaultPaths` (incl. the
-  root-resolution chain), `EnvironmentOverlay`, `CredentialStore`, `LlmCredentialStore`,
-  `BrokerCredentialStore`, `FtpCredentialStore`, `TokenStore`, `JsonSettingsStore<T>`, `KeyResolver`,
-  `MindAtticConfigurationSource/Provider`, `ConfigurationCredentialStore`, `CompositeCredentialStore`,
-  `AppScopedCredentialStore`, key pools (`IRotatingKeyStore`), `ConfigurationBuilderExtensions`,
-  `VaultConfigurationKeys`, `ServiceCollectionExtensions`, `Llm/BrokerCredentialResolver`, plus a
-  `CloudNativeIntegrationTests` end-to-end fixture. ✅ (See [USER_STORIES](USER_STORIES.md).)
-- **Versioning:** `MindAttic.Vault.csproj` `<Version>5.0.0</Version>` — whole-number compliant
-  ([HOUSE-LAW-1](../../MindAttic.HouseRules.md#HOUSE-LAW-1)). Packed to the local family feed;
-  nuget.org lists only early 0.x versions. ✅
-- **Dashboard:** tracked in the repo, **not built by the solution and not covered by the test
-  suite** — its status is unproven here. ⬜ (See [M.VALT-§7](#M.VALT-§7).)
+- **Versioning:** `MindAttic.Vault.csproj` `<Version>9.0.0</Version>`; `MindAttic.Vault.Desktop.Wpf.csproj`
+  `<Version>1.0.0</Version>` — both whole-number compliant
+  ([HOUSE-LAW-1](../../MindAttic.HouseRules.md#HOUSE-LAW-1)). The library is packed to the local
+  family feed; nuget.org still lists only early 0.x versions (publishing there is the next
+  milestone, MS-93).
+- **Build:** `dotnet build MindAttic.Vault.slnx` builds clean on `main`. ✅
+- Current test evidence, deploy path and the owner's sign-off checks are tracked in
+  [docs/RELEASE.md §6](RELEASE.md#6-current-verified-state), which is refreshed as work lands;
+  this section only pins the version numbers above.
+- **Dashboard:** `MindAttic.Vault.Dashboard` is out of scope (see [M.VALT-§4.1](#41-projects)); not
+  built by the solution, not covered by the test suite.
 
 ## 7. Active frontier {#M.VALT-§7}
-- **LLM Health Dashboard** (`MindAttic.Vault.Dashboard/`) — a Blazor app that probes every keyed
-  LLM provider in the Vault on a schedule, renders traffic-light health, alerts on state change,
-  and optionally self-heals deprecated-model pointers. Tracked in
-  [RFC 0001](rfc/0001-llm-health-dashboard.md) and
-  [Epic D](USER_STORIES.md#epic-d-llm-health-dashboard-frontier). Not yet in
-  the solution or test tree.
-- **nuget.org publish** — current versions are not yet on nuget.org
-  (M.VALT-US-X2 in [USER_STORIES](USER_STORIES.md#priority-backlog)).
+`docs/RELEASE.md`: the current milestone and its epics. The whole product, built and unbuilt, is
+in [docs/SPEC.md](SPEC.md).
 
 ## 8. Quality bar {#M.VALT-§8}
 A change is **done** ([HOUSE-LAW-8](../../MindAttic.HouseRules.md#HOUSE-LAW-8)) only when:
