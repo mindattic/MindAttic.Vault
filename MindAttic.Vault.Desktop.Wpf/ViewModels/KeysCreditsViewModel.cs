@@ -31,9 +31,16 @@ public sealed class KeysCreditsViewModel : TabViewModel
 
     public override string Id => TabId;
     public override string Title => "Keys and credits";
-    public override MaStatus? Status => Rows.Any(r => r.Light == MaStatus.Bad) ? MaStatus.Bad : null;
+    public override MaStatus? Status => Strays.Count > 0 || Rows.Any(r => r.Light == MaStatus.Bad) ? MaStatus.Bad : null;
 
     public ObservableCollection<ProviderCreditsViewModel> Rows { get; } = new();
+
+    /// <summary>LLM keys set as user or machine environment variables instead of in Vault, each a problem to remove.</summary>
+    public ObservableCollection<StrayKey> Strays { get; } = new();
+    public bool HasStrays => Strays.Count > 0;
+
+    /// <summary>Reads the stray keys; tests swap it for a fixed list.</summary>
+    internal Func<IReadOnlyList<StrayKey>> FindStrays { get; set; } = () => StrayKeyScanner.Find();
 
     public ICommand CheckAllCommand { get; }
 
@@ -47,6 +54,8 @@ public sealed class KeysCreditsViewModel : TabViewModel
     public override async Task LoadAsync(IProfile target, ProfileReadiness readiness)
     {
         profile = target;
+        Strays.SyncBy(FindStrays(), s => (s.Variable, s.Scope), s => (s.Variable, s.Scope), s => s, (_, _) => { });
+        Raise(nameof(HasStrays));
         if (!readiness.IsReady)
         {
             Rows.Clear();

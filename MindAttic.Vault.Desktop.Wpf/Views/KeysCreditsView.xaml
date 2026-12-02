@@ -14,6 +14,34 @@
             <Border Style="{StaticResource MaInsetCard}" Margin="0,8,0,0" Visibility="{Binding HasNotice, Converter={StaticResource Visible}}">
                 <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource MaWarn}" />
             </Border>
+            <Border Style="{StaticResource MaCard}" Margin="0,8,0,0" Visibility="{Binding HasStrays, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <mc:MaStatusLight Status="Bad" Label="Problem" VerticalAlignment="Center" />
+                        <TextBlock Text="Keys outside Vault" FontWeight="SemiBold" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource MaMutedText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="These environment variables hold an LLM key Vault doesn't manage. Run each command in PowerShell to remove it (Machine needs an elevated prompt), then restart the apps that read it." />
+                    <ItemsControl ItemsSource="{Binding Strays}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource MaTextButton}" Click="CopyRemoval_Click"
+                                            ToolTip="Copy the removal command"
+                                            AutomationProperties.Name="{Binding Variable, StringFormat='Copy the command that removes {0}'}" />
+                                    <TextBlock DockPanel.Dock="Left" Width="260" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Variable, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="{Binding Scope, Mode=OneWay}" Foreground="{DynamicResource MaMuted}" />
+                                    </TextBlock>
+                                    <TextBox Text="{Binding RemovalCommand, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource MaTextBox}" FontFamily="Consolas"
+                                             TextWrapping="Wrap" Margin="0,0,8,0"
+                                             AutomationProperties.Name="{Binding Variable, StringFormat='The command that removes {0}'}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <ScrollViewer Style="{StaticResource MaBodyScroll}" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">

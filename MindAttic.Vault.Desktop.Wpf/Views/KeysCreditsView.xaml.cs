@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using MindAttic.Vault.Credentials;
 using MindAttic.Vault.Desktop.ViewModels;
 
 namespace MindAttic.Vault.Desktop.Views;
@@ -21,6 +22,11 @@ public partial class KeysCreditsView : UserControl
     private void CopyWithKey_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: ProviderCreditsViewModel row }) SetClipboard(row.CurlWithKey());
+    }
+
+    private void CopyRemoval_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: StrayKey stray }) SetClipboard(stray.RemovalCommand);
     }
 
     private static void SetClipboard(string text)
