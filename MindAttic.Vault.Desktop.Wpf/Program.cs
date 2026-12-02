@@ -1,5 +1,6 @@
 using MindAttic.Vault.Desktop.Services;
 using MindAttic.Vault.Launch;
+using MindAttic.Vault.Provisioning;
 
 namespace MindAttic.Vault.Desktop;
 
@@ -7,6 +8,7 @@ namespace MindAttic.Vault.Desktop;
 /// The entry point. One Vault.Desktop per user: a second start hands its <c>--app/--setting</c> request (or
 /// <c>mindattic-vault://</c> link) to the running one over the current-user-only pipe and exits before WPF loads.
 /// <c>--register-protocol</c> (run.ps1) registers the per-user protocol handler for this exe and exits.
+/// <c>--write-device-keys</c> writes a device's key file from the Vault store and exits (see <see cref="DeviceKeyFileCommand"/>).
 /// </summary>
 public static class Program
 {
@@ -16,6 +18,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args is [RegisterProtocolSwitch]) return RegisterProtocol();
+        if (DeviceKeyFileCommand.TryRun(args, out var exitCode)) return exitCode;
 
         // Only the exact shapes VaultOpenRequest accepts; anything else is ignored (and logged by the app, without values).
         var valid = VaultOpenRequest.TryParseArgs(args, out var request);
