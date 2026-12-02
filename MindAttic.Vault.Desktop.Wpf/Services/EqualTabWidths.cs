@@ -29,8 +29,7 @@ public static class EqualTabWidths
         if ((bool)e.NewValue)
         {
             tabs.Loaded += OnChanged;
-            // Routed, so it also hears one tab outgrowing the rest (retitled, "unsaved", a status light) (M.VALT-T105).
-            tabs.AddHandler(FrameworkElement.SizeChangedEvent, SizeChangedHandler);
+            tabs.SizeChanged += OnTabsSizeChanged; // the window/control itself resizing
             tabs.ItemContainerGenerator.StatusChanged += (_, _) => Schedule(tabs);
             ((System.Collections.Specialized.INotifyCollectionChanged)tabs.Items).CollectionChanged += (_, _) => Schedule(tabs);
             Schedule(tabs);
@@ -38,20 +37,30 @@ public static class EqualTabWidths
         else
         {
             tabs.Loaded -= OnChanged;
-            tabs.RemoveHandler(FrameworkElement.SizeChangedEvent, SizeChangedHandler);
+            tabs.SizeChanged -= OnTabsSizeChanged;
         }
     }
 
-    private static readonly SizeChangedEventHandler SizeChangedHandler = OnSizeChanged;
-
     private static void OnChanged(object sender, RoutedEventArgs e) => Schedule((TabControl)sender);
 
-    private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    private static void OnTabsSizeChanged(object sender, SizeChangedEventArgs e) => Schedule((TabControl)sender);
+
+    private static readonly DependencyProperty HookedProperty = DependencyProperty.RegisterAttached(
+        "Hooked", typeof(bool), typeof(EqualTabWidths), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Hooks each tab's own <see cref="FrameworkElement.SizeChanged"/> so one tab outgrowing the rest (retitled,
+    /// "unsaved", a status light) reschedules too (M.VALT-T105). SizeChanged is a direct-routed event, so it never
+    /// bubbles from the tab up to the <see cref="TabControl"/>'s own handler; each container needs its own hook.
+    /// </summary>
+    private static void HookContainers(TabControl tabs)
     {
-        var tabs = (TabControl)sender;
-        if (ReferenceEquals(e.OriginalSource, tabs)
-            || (e.WidthChanged && e.OriginalSource is TabItem t && ItemsControl.ItemsControlFromItemContainer(t) == tabs))
-            Schedule(tabs);
+        foreach (var t in Containers(tabs))
+        {
+            if ((bool)t.GetValue(HookedProperty)) continue;
+            t.SetValue(HookedProperty, true);
+            t.SizeChanged += (_, e) => { if (e.WidthChanged) Schedule(tabs); };
+        }
     }
 
     /// <summary>Coalesces bursts (a resize drag, a reload of every tab) into one pass after layout.</summary>
@@ -62,7 +71,9 @@ public static class EqualTabWidths
         tabs.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             tabs.SetValue(PendingProperty, false);
-            if (GetIsEnabled(tabs)) Apply(tabs);
+            if (!GetIsEnabled(tabs)) return;
+            HookContainers(tabs);
+            Apply(tabs);
         });
     }
 
