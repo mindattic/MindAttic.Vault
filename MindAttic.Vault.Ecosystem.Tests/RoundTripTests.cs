@@ -24,7 +24,7 @@ public sealed class RoundTripTests
         var path = sandbox.SettingsPathOf(app);
         Assert.That(File.Exists(path), Is.True, $"{appId}: no settings file to round-trip");
         var before = File.ReadAllBytes(path);
-        var original = JsonNode.Parse(before);
+        var original = Conformance.ParseJson(before);
 
         var (tab, _) = await OpenTabAsync(app, sandbox);
         Assert.That(tab.Document, Is.Not.Null, $"{appId}: Desktop didn't load the file ({tab.Notice})");
@@ -35,7 +35,7 @@ public sealed class RoundTripTests
         Assert.That(await tab.SaveAsync(), Is.True, $"{appId}: Save refused ({tab.StatusText})");
 
         var after = File.ReadAllBytes(path);
-        var saved = JsonNode.Parse(after);
+        var saved = Conformance.ParseJson(after);
         if (!JsonNode.DeepEquals(saved, original))
             Assert.Fail($"{appId}: saving {names.Count} unchanged setting(s) changed the file at: {string.Join(", ", Differences(original, saved, app.Manifest.ConfigurationPrefix))}");
         if (!before.AsSpan().SequenceEqual(after))
@@ -52,7 +52,7 @@ public sealed class RoundTripTests
         var app = Ecosystem.App(appId);
         using var sandbox = new EcosystemSandbox(only: new[] { app });
         var path = sandbox.SettingsPathOf(app);
-        var original = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        var original = Conformance.ParseJson(File.ReadAllBytes(path))!.AsObject();
 
         // A top-level setting stored in the file that Desktop can edit; put its default in (or flip a bool).
         var stored = app.Manifest.Fields.Where(f => !f.ReadOnly && Conformance.KeyOf(original, f.Property) is not null).ToList();
@@ -72,7 +72,7 @@ public sealed class RoundTripTests
 
         var expected = original.DeepClone().AsObject();
         expected[key] = newValue?.DeepClone();
-        var saved = JsonNode.Parse(File.ReadAllBytes(path));
+        var saved = Conformance.ParseJson(File.ReadAllBytes(path));
         if (!JsonNode.DeepEquals(saved, expected))
             Assert.Fail($"{appId}: editing {field.Name} also changed: {string.Join(", ", Differences(expected, saved, app.Manifest.ConfigurationPrefix))}");
     }

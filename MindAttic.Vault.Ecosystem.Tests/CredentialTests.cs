@@ -31,7 +31,7 @@ public sealed class CredentialTests
             if (!File.Exists(file)) { Ecosystem.Report($"{bucket}\\{CredentialStore.ProvidersJsonFile} doesn't exist"); continue; }
             try
             {
-                if (JsonNode.Parse(ReadShared(file)) is not JsonObject root) problems.Add($"{bucket}\\{CredentialStore.ProvidersJsonFile}: root isn't an object");
+                if (Conformance.ParseJson(ReadShared(file)) is not JsonObject root) problems.Add($"{bucket}\\{CredentialStore.ProvidersJsonFile}: root isn't an object");
                 else
                     foreach (var (id, _) in root)
                         if (!ProviderCatalog.IsKnown(id)) Ecosystem.Report($"{bucket}\\{CredentialStore.ProvidersJsonFile}: provider '{id}' isn't in ProviderCatalog (kept as its own list)");
@@ -42,7 +42,7 @@ public sealed class CredentialTests
         {
             try
             {
-                if (JsonNode.Parse(ReadShared(AssignmentsFile)) is not JsonObject) problems.Add($"{KeyAssignmentStore.FileName}: root isn't an object");
+                if (Conformance.ParseJson(ReadShared(AssignmentsFile)) is not JsonObject) problems.Add($"{KeyAssignmentStore.FileName}: root isn't an object");
             }
             catch (JsonException ex) { problems.Add($"{KeyAssignmentStore.FileName}: invalid JSON at line {ex.LineNumber}"); }
         }

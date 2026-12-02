@@ -137,6 +137,18 @@ public static class Conformance
         if (node.GetValueKind() != JsonValueKind.Number) return false;
         return double.TryParse(node.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
+
+    private static readonly byte[] Utf8Bom = System.Text.Encoding.UTF8.GetPreamble();
+
+    /// <summary>
+    /// Parses settings-file bytes the way the product code's <c>File.ReadAllText</c> does: a leading UTF-8 BOM is
+    /// accepted, which <see cref="JsonNode.Parse(ReadOnlySpan{byte}, JsonNodeOptions?, JsonDocumentOptions)"/> itself
+    /// rejects.
+    /// </summary>
+    public static JsonNode? ParseJson(byte[] utf8Bytes) =>
+        JsonNode.Parse(utf8Bytes.Length >= Utf8Bom.Length && utf8Bytes.AsSpan(0, Utf8Bom.Length).SequenceEqual(Utf8Bom)
+            ? utf8Bytes.AsSpan(Utf8Bom.Length)
+            : utf8Bytes);
 }
 
 /// <summary>Finds stored strings that look like API keys or tokens. Reports where, never what.</summary>

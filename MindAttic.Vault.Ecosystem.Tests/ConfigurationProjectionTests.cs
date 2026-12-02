@@ -38,7 +38,7 @@ public sealed class ConfigurationProjectionTests
     public void Every_stored_setting_is_exposed_under_its_full_name_with_the_files_value(string appId)
     {
         var app = Ecosystem.App(appId);
-        var json = JsonNode.Parse(File.ReadAllBytes(sandbox.SettingsPathOf(app)))!.AsObject();
+        var json = Conformance.ParseJson(File.ReadAllBytes(sandbox.SettingsPathOf(app)))!.AsObject();
         var prefix = LampNames.AppSettings(app.AppId);
         Assert.That(prefix, Is.EqualTo(app.Manifest.ConfigurationPrefix), $"{appId}: LampNames and the manifest disagree on the prefix");
 
@@ -70,7 +70,7 @@ public sealed class ConfigurationProjectionTests
     {
         var app = Ecosystem.App(appId);
         var section = configuration.GetSection(app.Manifest.ConfigurationPrefix);
-        var json = JsonNode.Parse(File.ReadAllBytes(sandbox.SettingsPathOf(app)))!.AsObject();
+        var json = Conformance.ParseJson(File.ReadAllBytes(sandbox.SettingsPathOf(app)))!.AsObject();
         var problems = new List<string>();
         foreach (var field in app.Manifest.Fields.Where(f => f.Kind is SettingKind.Bool or SettingKind.Integer or SettingKind.Decimal))
         {
