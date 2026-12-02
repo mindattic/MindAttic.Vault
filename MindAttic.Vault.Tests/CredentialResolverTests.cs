@@ -8,23 +8,16 @@ namespace MindAttic.Vault.Tests;
 public class CredentialResolverTests
 {
     [Test]
-    public void LlmCredentialResolver_Reads_Configuration_First_File_Second()
+    public void LlmCredentialResolver_Reads_Only_The_Vault_Store()
     {
         using var tmp = new TempDirectory();
         var fileStore = new LlmCredentialStore(tmp.Path);
         fileStore.SetKey("gemini", "G-from-file");
 
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["MindAttic:Vault:LLM:claude:apiKey"] = "C-from-config"
-            })
-            .Build();
+        var resolver = new LlmCredentialResolver(fileStore);
 
-        var resolver = new LlmCredentialResolver(config, fileStore);
-
-        Assert.That(resolver.GetKey("claude"), Is.EqualTo("C-from-config"));
         Assert.That(resolver.GetKey("gemini"), Is.EqualTo("G-from-file"));
+        Assert.That(resolver.GetKey("claude"), Is.Null);
     }
 
     [Test]
@@ -32,9 +25,8 @@ public class CredentialResolverTests
     {
         using var tmp = new TempDirectory();
         var fileStore = new LlmCredentialStore(tmp.Path);
-        var config = new ConfigurationBuilder().Build();
 
-        var resolver = new LlmCredentialResolver(config, fileStore);
+        var resolver = new LlmCredentialResolver(fileStore);
         resolver.SetKey("openai", "k");
 
         Assert.That(fileStore.GetKey("openai"), Is.EqualTo("k"));

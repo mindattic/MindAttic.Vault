@@ -122,9 +122,10 @@ public class CloudNativeIntegrationTests
 
         var sp = new ServiceCollection().AddMindAtticVault(config).BuildServiceProvider();
 
-        Assert.That(sp.GetRequiredService<LlmCredentialResolver>().GetKey("claude"),       Is.EqualTo("C"));
+        // LLM keys never come from .NET configuration, only from the Vault store.
+        Assert.That(sp.GetRequiredService<LlmCredentialResolver>().GetKey("claude"),       Is.Not.EqualTo("C"));
         Assert.That(sp.GetRequiredService<BrokerCredentialResolver>().GetKey("alpaca-paper"), Is.EqualTo("B"));
-        Assert.That(sp.GetRequiredService<ICredentialStore>().GetKey("claude"),             Is.EqualTo("C"));
+        Assert.That(sp.GetRequiredService<ICredentialStore>().GetKey("claude"),             Is.Not.EqualTo("C"));
         Assert.That(sp.GetRequiredService<LlmCredentialStore>(),                            Is.Not.Null);
         Assert.That(sp.GetRequiredService<BrokerCredentialStore>(),                         Is.Not.Null);
     }

@@ -50,10 +50,9 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Cloud-native wiring. Registers Composite(Configuration → File) for both
-    /// LLM and Broker buckets so the same code resolves credentials from App Service
-    /// Application Settings, Azure Key Vault, or the canonical
-    /// <c>%APPDATA%\MindAttic</c> file store — whichever is present.
+    /// Cloud-native wiring. LLM keys resolve only from the Vault store
+    /// (<c>%APPDATA%\MindAttic\LLM</c>); the Broker bucket keeps
+    /// Composite(Configuration → File).
     /// </summary>
     /// <param name="services">The service collection. Required.</param>
     /// <param name="configuration">The configuration root. Required.</param>
@@ -71,7 +70,7 @@ public static class ServiceCollectionExtensions
         var llmFile    = LlmCredentialStore.Default;
         var brokerFile = BrokerCredentialStore.Default;
 
-        var llmResolver    = new LlmCredentialResolver(configuration, llmFile);
+        var llmResolver    = new LlmCredentialResolver(llmFile);
         var brokerResolver = new BrokerCredentialResolver(configuration, brokerFile);
 
         // Concrete file stores — exposed so legacy code that injects them keeps working.

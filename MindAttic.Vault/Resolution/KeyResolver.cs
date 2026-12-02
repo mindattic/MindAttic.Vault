@@ -6,16 +6,15 @@ namespace MindAttic.Vault.Resolution;
 
 /// <summary>
 /// Chained credential resolver. Each delegate is tried in order; the first
-/// non-empty value wins. Mirrors the explicit precedence chain documented in
-/// IdiotProof:
+/// non-empty value wins. Keys come from the Vault store; an explicit in-code
+/// key is for tests only. Environment variables are never read:
 ///
 /// <code>
-///   explicit DI &gt; env var &gt; vault providers.json &gt; database / fallback
+///   explicit (tests) &gt; vault store
 /// </code>
 ///
 /// <para>Build one with <see cref="From"/> + <see cref="Then"/>, or use the
-/// convenience helpers (<see cref="Explicit"/>, <see cref="Env"/>,
-/// <see cref="EnvByConvention"/>, <see cref="FromStore"/>,
+/// convenience helpers (<see cref="Explicit"/>, <see cref="FromStore"/>,
 /// <see cref="FromConfiguration"/>) to wire common steps.</para>
 ///
 /// <para>A throwing step is treated as "no value" so a misbehaving step can't
@@ -69,8 +68,8 @@ public sealed class KeyResolver
 
     /// <summary>
     /// Step that returns a single hard-coded value when the resolver's
-    /// provider id matches <paramref name="forProviderId"/>. Useful for tests
-    /// or for promoting a value injected via DI ahead of every other source.
+    /// provider id matches <paramref name="forProviderId"/>. For tests only;
+    /// production keys come from the Vault store.
     /// </summary>
     /// <param name="forProviderId">The provider id this step matches. Case-insensitive.</param>
     /// <param name="value">The value to return on match. Empty/whitespace yields no match.</param>
@@ -79,42 +78,6 @@ public sealed class KeyResolver
               && !string.IsNullOrWhiteSpace(value)
             ? value
             : null;
-
-    /// <summary>
-    /// Step that reads a fixed environment variable for a fixed provider id.
-    /// </summary>
-    /// <param name="forProviderId">The provider id this step matches. Case-insensitive.</param>
-    /// <param name="envVar">The environment variable name to read. Empty/whitespace yields no match.</param>
-    public static Func<string, string?> Env(string forProviderId, string envVar) =>
-        id =>
-        {
-            if (!string.Equals(id, forProviderId, StringComparison.OrdinalIgnoreCase)) return null;
-            if (string.IsNullOrWhiteSpace(envVar)) return null;
-            var v = Environment.GetEnvironmentVariable(envVar);
-            return string.IsNullOrWhiteSpace(v) ? null : v;
-        };
-
-    /// <summary>
-    /// Step that reads <c>{providerId}_API_KEY</c> from the environment,
-    /// normalised to uppercase with non-alphanumeric chars replaced by
-    /// underscores. Lets every provider get a deterministic env-var name
-    /// without per-provider plumbing.
-    /// </summary>
-    /// <param name="suffix">
-    /// Suffix appended to the normalised provider id. Defaults to
-    /// <c>"_API_KEY"</c>.
-    /// </param>
-    /// <example>
-    /// <c>"alpaca-paper"</c> reads <c>ALPACA_PAPER_API_KEY</c>.
-    /// </example>
-    public static Func<string, string?> EnvByConvention(string suffix = "_API_KEY") =>
-        id =>
-        {
-            if (string.IsNullOrWhiteSpace(id)) return null;
-            var envVar = NormaliseToEnvName(id) + suffix;
-            var v = Environment.GetEnvironmentVariable(envVar);
-            return string.IsNullOrWhiteSpace(v) ? null : v;
-        };
 
     /// <summary>
     /// Step that delegates to a <see cref="ICredentialStore"/> (e.g. the LLM or
@@ -147,36 +110,5 @@ public sealed class KeyResolver
             var path = VaultConfigurationKeys.ProviderApiKeyPath(bucketSection, id);
             return configuration[path];
         };
-    }
-
-    /// <summary>
-    /// Uppercases <paramref name="id"/> and replaces every non-alphanumeric
-    /// character with <c>_</c>. <c>"alpaca-paper"</c> → <c>"ALPACA_PAPER"</c>.
-    /// </summary>
-    private static string NormaliseToEnvName(string id)
-    {
-        // Cap stackalloc — a pathologically long id (from a misconfigured caller)
-        // shouldn't be able to blow the stack. 256 chars covers every realistic
-        // provider id; longer ids fall through to a heap allocation.
-        const int StackThreshold = 256;
-        if (id.Length <= StackThreshold)
-        {
-            Span<char> buf = stackalloc char[id.Length];
-            NormaliseInto(id, buf);
-            return new string(buf);
-        }
-
-        var heap = new char[id.Length];
-        NormaliseInto(id, heap);
-        return new string(heap);
-    }
-
-    private static void NormaliseInto(string id, Span<char> dest)
-    {
-        for (int i = 0; i < id.Length; i++)
-        {
-            var c = id[i];
-            dest[i] = char.IsLetterOrDigit(c) ? char.ToUpperInvariant(c) : '_';
-        }
     }
 }
