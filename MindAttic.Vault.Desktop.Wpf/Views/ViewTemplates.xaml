@@ -12,6 +12,9 @@
     <DataTemplate DataType="{x:Type vm:KeysViewModel}">
         <views:KeysView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:KeysCreditsViewModel}">
+        <views:KeysCreditsView />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:CredentialsViewModel}">
         <views:CredentialsView />
     </DataTemplate>

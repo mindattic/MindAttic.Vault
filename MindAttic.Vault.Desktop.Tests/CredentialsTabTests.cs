@@ -285,7 +285,7 @@ public sealed class CredentialsTabTests
     [Test]
     public void Credentials_comes_right_after_Keys()
     {
-        Assert.That(main.Tabs.Select(t => t.Id).Where(id => id != "getstarted").Take(3), Is.EqualTo(new[] { "keys", "credentials", "app:Global" }));
+        Assert.That(main.Tabs.Select(t => t.Id).Where(id => id != "getstarted").Take(4), Is.EqualTo(new[] { "keys", "keyscredits", "credentials", "app:Global" }));
     }
 
     [Test]

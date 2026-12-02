@@ -1,0 +1,60 @@
+<UserControl x:Class="MindAttic.Vault.Desktop.Views.KeysCreditsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="clr-namespace:MindAttic.Components.Wpf.Controls;assembly=MindAttic.Components.Wpf">
+    <DockPanel Margin="16,12,16,8">
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Check all" Style="{StaticResource MaPrimaryButton}" VerticalAlignment="Center"
+                        Command="{Binding CheckAllCommand}" ToolTip="One cheap call to every provider with its first key" />
+                <TextBlock Text="Keys and credits" Style="{StaticResource MaHeading}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource MaMutedText}" TextWrapping="Wrap"
+                       Text="Each provider's first key, whether it works, what's left on it, and what to do when it doesn't. The curl is the check's own request, key masked." />
+            <Border Style="{StaticResource MaInsetCard}" Margin="0,8,0,0" Visibility="{Binding HasNotice, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource MaWarn}" />
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer Style="{StaticResource MaBodyScroll}" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource MaCard}" Margin="0,6,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Fix" Style="{StaticResource MaButton}" Margin="0,0,6,0" Command="{Binding FixCommand}"
+                                                Visibility="{Binding HasFix, Converter={StaticResource Visible}}"
+                                                AutomationProperties.Name="{Binding DisplayName, StringFormat='Fix {0}'}" />
+                                        <Button Content="Recheck" Style="{StaticResource MaButton}" Command="{Binding RecheckCommand}"
+                                                AutomationProperties.Name="{Binding DisplayName, StringFormat='Recheck {0}'}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <mc:MaStatusLight Status="{Binding Light}" Label="{Binding StatusLabel}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="15" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding KeyName}" Style="{StaticResource MaMutedText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Balance}" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Problem}" Style="{StaticResource MaMutedText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <DockPanel Margin="0,6,0,0" Visibility="{Binding HasCurl, Converter={StaticResource Visible}}">
+                                    <Button DockPanel.Dock="Right" Content="Copy with key" Style="{StaticResource MaTextButton}" Click="CopyWithKey_Click"
+                                            ToolTip="Copy the curl with the real key"
+                                            AutomationProperties.Name="{Binding DisplayName, StringFormat='Copy the {0} curl with its key'}" />
+                                    <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource MaTextButton}" Margin="0,0,6,0" Click="Copy_Click"
+                                            ToolTip="Copy the curl, key masked"
+                                            AutomationProperties.Name="{Binding DisplayName, StringFormat='Copy the {0} curl'}" />
+                                    <TextBox Text="{Binding Curl, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource MaTextBox}" FontFamily="Consolas"
+                                             TextWrapping="Wrap" Margin="0,0,8,0"
+                                             AutomationProperties.Name="{Binding DisplayName, StringFormat='The {0} check as curl'}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

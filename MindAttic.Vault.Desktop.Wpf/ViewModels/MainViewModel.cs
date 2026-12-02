@@ -58,6 +58,7 @@ public sealed class MainViewModel : ObservableObject
             foreach (var group in state.State.CollapsedGroups) Keys.CollapsedGroups.Add(group);
             Keys.CollapsedGroupsChanged += (_, _) => state.Update(s => s.CollapsedGroups = Keys.CollapsedGroups.Order(StringComparer.OrdinalIgnoreCase).ToList());
         }
+        KeysCredits = new KeysCreditsViewModel(context, operations);
         Credentials = new CredentialsViewModel(context);
         GetStarted = new GetStartedViewModel(context, operations, getStartedSources) { Manifests = () => manifests };
         // A key added, renamed, removed or tested anywhere: every tab that shows keys reloads.
@@ -71,6 +72,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The Keys tab.</summary>
     public KeysViewModel Keys { get; }
+
+    /// <summary>The Keys and credits tab: each provider's first key, its health, balance and problem.</summary>
+    public KeysCreditsViewModel KeysCredits { get; }
 
     /// <summary>The Credentials tab: the structured credential groups apps share (M.VALT-T62).</summary>
     public CredentialsViewModel Credentials { get; }
@@ -99,7 +103,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (!Set(ref selectedTab, value) || value is null || !started) return;
             // Get Started and a setup tab come and go on their own; remember the tab the user works in.
-            if (value is AppSettingsViewModel or KeysViewModel or CredentialsViewModel) state?.Update(s => s.LastTab = value.Id);
+            if (value is AppSettingsViewModel or KeysViewModel or KeysCreditsViewModel or CredentialsViewModel) state?.Update(s => s.LastTab = value.Id);
         }
     }
 
@@ -312,6 +316,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (profile is null || !readiness.IsReady) return;
         await LoadTabAsync(Keys).ConfigureAwait(true);
+        await LoadTabAsync(KeysCredits).ConfigureAwait(true);
         foreach (var tab in AppTabs.ToList()) await tab.ReloadKeysAsync().ConfigureAwait(true);
         // A broker key changed on the Keys tab lives in the Brokers group too; unsaved edits there are kept.
         if (!Credentials.IsDirty) await LoadTabAsync(Credentials).ConfigureAwait(true);
@@ -354,12 +359,13 @@ public sealed class MainViewModel : ObservableObject
     private AppSettingsViewModel? FindAppTab(string appId) =>
         AppTabs.FirstOrDefault(t => string.Equals(t.AppId, appId, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The fixed tabs that come before Global (Get Started, Keys, Credentials), in order.</summary>
+    /// <summary>The fixed tabs that come before Global (Get Started, Keys, Keys and credits, Credentials), in order.</summary>
     private IEnumerable<TabViewModel> FixedTabsBefore()
     {
         if (profile is not null && setups.TryGetValue(profile.Id, out var setup)) yield return setup;
         if (GetStarted.IsNeeded) yield return GetStarted;
         yield return Keys;
+        yield return KeysCredits;
         yield return Credentials;
     }
 
