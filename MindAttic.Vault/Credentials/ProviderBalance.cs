@@ -59,7 +59,7 @@ public static class ProviderBalance
         var shown = amount is { } a ? $" (balance {Format(a, unit)})" : "";
         if (outOfCredits)
             return new(KeyTestOutcome.KeyFailed, $"{provider.DisplayName} accepted the key but the account is out of credits{shown}",
-                KeyFailureKind.Quota);
+                KeyFailureKind.Quota, FixUrl: KeyDiagnosis.FixUrlFor(provider, KeyFailureKind.Quota));
         return amount is null ? null : new(KeyTestOutcome.Ok, $"{provider.DisplayName} accepted the key{shown}");
     }
 

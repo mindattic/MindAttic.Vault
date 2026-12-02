@@ -33,10 +33,12 @@ public interface IKeyTester
 /// One probe for every provider, driven by <see cref="ProviderCatalog"/>: the catalog's
 /// <see cref="ProviderInfo.KeyCheckRequest"/> (<c>GET /path</c> on the base URL's host) or else
 /// <c>GET {BaseUrl}/models</c>, with the key as a bearer token. Overrides: <c>claude</c> sends <c>x-api-key</c> and
-/// <c>anthropic-version</c>; <c>cohere</c> POSTs <c>/v1/check-api-key</c> and reads <c>valid</c>; <c>deepseek</c>
-/// reads <c>/user/balance</c> and its <c>is_available</c>; <c>elevenlabs</c> sends <c>xi-api-key</c>; <c>perplexity</c>
-/// has no call that doesn't spend credit, so it says so. Refusals are classified from status plus the provider's
-/// error code by <see cref="KeyDiagnosis.Classify"/>. Outbound HTTPS only, through an injectable handler.
+/// <c>anthropic-version</c>; <c>cohere</c> POSTs <c>/v1/check-api-key</c> and reads <c>valid</c>; <c>deepseek</c>,
+/// <c>kimi</c> and <c>openrouter</c> read their balance call through <see cref="ProviderBalance"/>; <c>elevenlabs</c>
+/// sends <c>xi-api-key</c>; <c>perplexity</c> has no call that doesn't spend credit, so it says so. An accepted
+/// <c>grok</c> key also reads the team's prepaid balance with the management key and team id Vault keeps under
+/// <see cref="ProviderBalance.GrokManagementProvider"/> and <see cref="ProviderBalance.GrokTeamProvider"/>. Refusals
+/// are classified from status plus the provider's error code by <see cref="KeyDiagnosis.Classify"/>. Outbound HTTPS only, through an injectable handler.
 /// </summary>
 public sealed class KeyProbe : IKeyTester
 {
@@ -59,19 +61,23 @@ public sealed class KeyProbe : IKeyTester
             body.TryGetProperty("valid", out var valid) && valid.ValueKind == JsonValueKind.False
                 ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} says the key isn't valid", KeyFailureKind.Auth, FixUrl: KeyDiagnosis.FixUrlFor(p, KeyFailureKind.Auth))
                 : null)),
-        ["deepseek"] = new(p => On(p, HttpMethod.Get, "/user/balance", Bearer, body =>
-            body.TryGetProperty("is_available", out var available) && available.ValueKind == JsonValueKind.False
-                ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} accepted the key but the account is out of credit", KeyFailureKind.Quota, FixUrl: KeyDiagnosis.FixUrlFor(p, KeyFailureKind.Quota))
-                : null)),
+        ["deepseek"] = new(p => On(p, HttpMethod.Get, "/user/balance", Bearer, body => ProviderBalance.DeepSeek(p, body))),
+        ["kimi"] = new(p => On(p, HttpMethod.Get, "/v1/users/me/balance", Bearer, body => ProviderBalance.Kimi(p, body))),
+        ["openrouter"] = new(p => On(p, HttpMethod.Get, "/api/v1/key", Bearer, body => ProviderBalance.OpenRouter(p, body))),
         ["elevenlabs"] = new(_ => new(HttpMethod.Get, new Uri("https://api.elevenlabs.io/v1/models"), (h, key) => h.Add("xi-api-key", key))),
         ["perplexity"] = new(null, "Perplexity has no free key check: every call it offers spends credit, so the key wasn't tested"),
     };
 
     private readonly HttpClient http;
+    private readonly Func<string, string?>? firstKey;
 
-    public KeyProbe(HttpMessageHandler? handler = null, TimeSpan? timeout = null)
+    /// <param name="handler">The HTTP handler; a fresh socket handler when null.</param>
+    /// <param name="timeout">How long a provider gets to answer; 15 seconds when null.</param>
+    /// <param name="firstKey">The first enabled key Vault holds for a provider id, or null; used for Grok's balance.</param>
+    public KeyProbe(HttpMessageHandler? handler = null, TimeSpan? timeout = null, Func<string, string?>? firstKey = null)
     {
         http = new HttpClient(handler ?? new SocketsHttpHandler(), disposeHandler: handler is null) { Timeout = timeout ?? TimeSpan.FromSeconds(15) };
+        this.firstKey = firstKey;
     }
 
     public bool CanTest(string providerId) => ProbeFor(ProviderCatalog.Get(providerId)) is not null;
@@ -95,7 +101,8 @@ public sealed class KeyProbe : IKeyTester
                 if (probe.ReadBody is not null && await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false) is { ValueKind: JsonValueKind.Object } body
                     && probe.ReadBody(body) is { } verdict)
                     return verdict;
-                return new(KeyTestOutcome.Ok, $"{provider.DisplayName} accepted the key (HTTP {status})");
+                KeyTestResult accepted = new(KeyTestOutcome.Ok, $"{provider.DisplayName} accepted the key (HTTP {status})");
+                return provider.Id == "grok" ? await WithGrokBalanceAsync(provider, accepted, cancellationToken).ConfigureAwait(false) : accepted;
             }
             var error = await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
             if (KeyDiagnosis.Classify(provider, status, error) is { Failure: { } kind } diagnosis)
@@ -114,6 +121,34 @@ public sealed class KeyProbe : IKeyTester
         {
             // Never the exception's message: it can carry the request URL.
             return new(KeyTestOutcome.Inconclusive, $"Couldn't reach {provider.DisplayName}; the key wasn't blamed");
+        }
+    }
+
+    // No management key or team id kept: the plain "accepted". A management API failure keeps the Ok and says so.
+    private async Task<KeyTestResult> WithGrokBalanceAsync(ProviderInfo provider, KeyTestResult accepted, CancellationToken cancellationToken)
+    {
+        if (firstKey?.Invoke(ProviderBalance.GrokManagementProvider) is not { } managementKey || string.IsNullOrWhiteSpace(managementKey)
+            || firstKey(ProviderBalance.GrokTeamProvider) is not { } team || string.IsNullOrWhiteSpace(team))
+            return accepted;
+        var unavailable = accepted with { Message = accepted.Message + "; balance unavailable" };
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, ProviderBalance.GrokBalanceUrl(team));
+            Bearer(request.Headers, managementKey.Trim());
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return unavailable;
+            return await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false) is { ValueKind: JsonValueKind.Object } body
+                   && ProviderBalance.Grok(provider, body) is { } verdict
+                ? verdict
+                : unavailable;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return unavailable;
+        }
+        catch (HttpRequestException)
+        {
+            return unavailable;
         }
     }
 
