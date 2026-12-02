@@ -23,7 +23,7 @@ public static class DesktopServices
         services.AddSingleton<DesktopContext>();
         services.AddSingleton<IManifestCatalog>(_ => new FileManifestCatalog());
         // Key tests: outbound HTTPS to the provider only.
-        services.AddSingleton<IKeyTester>(_ => new ProviderKeyTester());
+        services.AddSingleton<IKeyTester>(_ => new KeyProbe());
         services.AddSingleton<KeyOperations>();
         services.AddSingleton(GetStartedSources.Default);
         services.AddSingleton(_ => new DesktopStateKeeper());

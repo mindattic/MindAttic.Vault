@@ -47,7 +47,7 @@ public sealed class CanaryLeakTests
             var store = NamedKeyStore.ForRoamingRoot();
             var audit = new SqliteAuditLog();
             var context = new DesktopContext(dialogs, new InlineDispatcher(), KeyHealthStore.ForLocalRoot(), TimeProvider.System, audit);
-            var operations = new KeyOperations(context, new ProviderKeyTester(new RefusingHandler()));
+            var operations = new KeyOperations(context, new KeyProbe(new RefusingHandler()));
             using var state = new DesktopStateKeeper(debounce: TimeSpan.FromMilliseconds(10));
             var main = new MainViewModel(new IProfile[] { new DesktopProfile(keys: store) }, new FileManifestCatalog(), context, operations,
                 getStartedSources: new GetStartedSources(() => new KeyImporter(store, _ => null), () => null), state: state);

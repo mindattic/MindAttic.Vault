@@ -251,9 +251,9 @@ public sealed class KeysTabTests
 }
 
 [TestFixture]
-public sealed class ProviderKeyTesterTests
+public sealed class KeyProbeTests
 {
-    private sealed class ScriptedHandler(HttpStatusCode status, Action<HttpRequestMessage>? seen = null, Exception? fail = null) : HttpMessageHandler
+    private sealed class ScriptedHandler(HttpStatusCode status, Action<HttpRequestMessage>? seen = null, Exception? fail = null, string? body = null) : HttpMessageHandler
     {
         public HttpRequestMessage? Last { get; private set; }
 
@@ -263,6 +263,7 @@ public sealed class ProviderKeyTesterTests
             seen?.Invoke(request);
             if (fail is not null) return Task.FromException<HttpResponseMessage>(fail);
             var response = new HttpResponseMessage(status);
+            if (body is not null) response.Content = new StringContent(body);
             if (status == HttpStatusCode.TooManyRequests) response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30));
             return Task.FromResult(response);
         }
@@ -272,26 +273,50 @@ public sealed class ProviderKeyTesterTests
     public async Task Claude_lists_models_with_x_api_key_and_the_anthropic_version()
     {
         var handler = new ScriptedHandler(HttpStatusCode.OK);
-        var result = await new ProviderKeyTester(handler).TestAsync("anthropic", "sk-ant-test");
+        var result = await new KeyProbe(handler).TestAsync("anthropic", "sk-ant-test");
 
         Assert.That(result.Outcome, Is.EqualTo(KeyTestOutcome.Ok));
         Assert.That(handler.Last!.RequestUri!.ToString(), Is.EqualTo("https://api.anthropic.com/v1/models"));
         Assert.That(handler.Last.Headers.GetValues("x-api-key").Single(), Is.EqualTo("sk-ant-test"));
-        Assert.That(handler.Last.Headers.GetValues("anthropic-version").Single(), Is.EqualTo(ProviderKeyTester.AnthropicVersion));
+        Assert.That(handler.Last.Headers.GetValues("anthropic-version").Single(), Is.EqualTo(KeyProbe.AnthropicVersion));
         Assert.That(handler.Last.Method, Is.EqualTo(HttpMethod.Get));
     }
 
     [Test]
-    public async Task OpenAI_uses_a_bearer_token_and_Gemini_the_key_parameter()
+    public async Task OpenAI_and_Gemini_list_models_with_a_bearer_token_from_the_catalog()
     {
         var openai = new ScriptedHandler(HttpStatusCode.OK);
-        await new ProviderKeyTester(openai).TestAsync("openai", "sk-oa");
+        await new KeyProbe(openai).TestAsync("openai", "sk-oa");
         Assert.That(openai.Last!.RequestUri!.ToString(), Is.EqualTo("https://api.openai.com/v1/models"));
         Assert.That(openai.Last.Headers.Authorization!.ToString(), Is.EqualTo("Bearer sk-oa"));
 
         var gemini = new ScriptedHandler(HttpStatusCode.OK);
-        await new ProviderKeyTester(gemini).TestAsync("gemini", "AIza key");
-        Assert.That(gemini.Last!.RequestUri!.AbsoluteUri, Is.EqualTo("https://generativelanguage.googleapis.com/v1beta/models?key=AIza%20key"));
+        await new KeyProbe(gemini).TestAsync("gemini", "AIza key");
+        Assert.That(gemini.Last!.RequestUri!.AbsoluteUri, Is.EqualTo("https://generativelanguage.googleapis.com/v1beta/openai/models"));
+        Assert.That(gemini.Last.Headers.Authorization!.ToString(), Is.EqualTo("Bearer AIza key"));
+    }
+
+    [Test]
+    public async Task Cohere_posts_check_api_key_and_a_false_valid_fails_the_key()
+    {
+        var handler = new ScriptedHandler(HttpStatusCode.OK, body: "{\"valid\":false}");
+        var result = await new KeyProbe(handler).TestAsync("cohere", "co-key");
+
+        Assert.That(handler.Last!.Method, Is.EqualTo(HttpMethod.Post));
+        Assert.That(handler.Last.RequestUri!.ToString(), Is.EqualTo("https://api.cohere.com/v1/check-api-key"));
+        Assert.That(result.Outcome, Is.EqualTo(KeyTestOutcome.KeyFailed));
+        Assert.That(result.FailureKind, Is.EqualTo(KeyFailureKind.Auth));
+    }
+
+    [Test]
+    public async Task DeepSeek_reads_the_balance_and_no_credit_is_a_quota_failure()
+    {
+        var handler = new ScriptedHandler(HttpStatusCode.OK, body: "{\"is_available\":false,\"balance_infos\":[]}");
+        var result = await new KeyProbe(handler).TestAsync("deepseek", "sk-ds");
+
+        Assert.That(handler.Last!.RequestUri!.ToString(), Is.EqualTo("https://api.deepseek.com/user/balance"));
+        Assert.That(result.Outcome, Is.EqualTo(KeyTestOutcome.KeyFailed));
+        Assert.That(result.FailureKind, Is.EqualTo(KeyFailureKind.Quota));
     }
 
     [TestCase(HttpStatusCode.Unauthorized, KeyFailureKind.Auth)]
@@ -300,7 +325,7 @@ public sealed class ProviderKeyTesterTests
     [TestCase(HttpStatusCode.TooManyRequests, KeyFailureKind.RateLimited)]
     public async Task Refusals_are_classified_like_KeySelector(HttpStatusCode status, KeyFailureKind kind)
     {
-        var result = await new ProviderKeyTester(new ScriptedHandler(status)).TestAsync("openai", "sk-x");
+        var result = await new KeyProbe(new ScriptedHandler(status)).TestAsync("openai", "sk-x");
 
         Assert.That(result.Outcome, Is.EqualTo(KeyTestOutcome.KeyFailed));
         Assert.That(result.FailureKind, Is.EqualTo(kind));
@@ -311,8 +336,8 @@ public sealed class ProviderKeyTesterTests
     [Test]
     public async Task Server_errors_and_network_failures_do_not_blame_the_key()
     {
-        var server = await new ProviderKeyTester(new ScriptedHandler(HttpStatusCode.InternalServerError)).TestAsync("claude", "k");
-        var network = await new ProviderKeyTester(new ScriptedHandler(HttpStatusCode.OK,
+        var server = await new KeyProbe(new ScriptedHandler(HttpStatusCode.InternalServerError)).TestAsync("claude", "k");
+        var network = await new KeyProbe(new ScriptedHandler(HttpStatusCode.OK,
             fail: new HttpRequestException("https://generativelanguage.googleapis.com/v1beta/models?key=SECRET"))).TestAsync("gemini", "SECRET");
 
         Assert.That(server.Outcome, Is.EqualTo(KeyTestOutcome.Inconclusive));
@@ -323,10 +348,13 @@ public sealed class ProviderKeyTesterTests
     [Test]
     public async Task Providers_without_a_known_endpoint_say_so()
     {
-        var tester = new ProviderKeyTester(new ScriptedHandler(HttpStatusCode.OK));
+        var tester = new KeyProbe(new ScriptedHandler(HttpStatusCode.OK));
 
         Assert.That(tester.CanTest("perplexity"), Is.False);
-        Assert.That((await tester.TestAsync("perplexity", "k")).Message, Is.EqualTo("Test not available"));
+        var perplexity = await tester.TestAsync("perplexity", "k");
+        Assert.That(perplexity.Outcome, Is.EqualTo(KeyTestOutcome.NotAvailable));
+        Assert.That(perplexity.Message, Does.Contain("spends credit"));
+        Assert.That((await tester.TestAsync("fal", "k")).Message, Is.EqualTo("Test not available"));
         Assert.That(tester.CanTest("claude"), Is.True);
     }
 }
