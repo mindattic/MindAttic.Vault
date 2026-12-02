@@ -294,7 +294,11 @@ provider at a glance, and nothing in the workspace reads a key from anywhere els
 - **S10.3.2 Flag keys outside Vault** — M.VALT-T211 — MS-26
   Acceptance: Given an LLM key in an environment variable, when the dashboard checks, then it is listed as a problem
   with its removal command.
-- **S10.3.3 Dashboard docs** — M.VALT-T212 — MS-26
+- **S10.3.3 Dashboard docs** — M.VALT-T212 — MS-26 — built
+  Acceptance: Given the Keys and credits tab, when the docs are read, then they name the eight verdicts (key
+  invalid/revoked, account not found, out of credits, spend cap reached, rate limited, wrong region or platform,
+  blocked, OK) with their fix pages, the balance display, the masked-curl copy and copy-with-key actions, Check
+  all/Recheck, and the stray-key flagging. Evidence: `docs/overview.md#keys-and-credits-tab`.
 
 #### F10.4 Vault is the only key source — M.VALT-T204 — MS-26
 - **S10.4.1 Resolver reads Vault only** — M.VALT-T213 — MS-26

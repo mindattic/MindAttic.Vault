@@ -165,6 +165,68 @@ The folder name under `%APPDATA%\MindAttic\` equals the config section `MindAtti
 Per-app settings live in `%APPDATA%\MindAttic\<app>\settings.json` (roaming) or `%LOCALAPPDATA%\MindAttic\<app>\`
 (per-machine apps). Shared values every app reaches live on the Global tab.
 
+## Keys and credits tab
+
+Vault.Desktop's "Keys and credits" tab shows one row per catalog provider, built from `KeysCreditsViewModel` and
+`ProviderCreditsViewModel` (`MindAttic.Vault.Desktop.Wpf/ViewModels/KeysCreditsViewModel.cs`) over
+`KeyProbe`, `KeyDiagnosis`, `ProviderBalance` and `StrayKeyScanner` (`MindAttic.Vault/Credentials/`). It never shows a
+key value; only `KeyProbe.Mask` output or a method call that bypasses binding reaches the UI or clipboard.
+
+### Checking a key
+
+`Recheck` on a row, or `Check all` across every row with a testable key (`ProviderCreditsViewModel.CanCheck`, run in
+parallel by `KeysCreditsViewModel.CheckAllAsync`), sends `KeyProbe`'s one cheap, catalog-driven request for that
+provider — most providers `GET {BaseUrl}/models` with a bearer token, with per-provider overrides (`claude` sends
+`x-api-key` plus `anthropic-version`; `cohere` POSTs `/v1/check-api-key`; `deepseek`, `kimi` and `openrouter` call
+their balance endpoint instead; `elevenlabs` sends `xi-api-key`; `perplexity` has no free call and is reported as
+not tested). A successful `grok` check also reads the team's prepaid balance through the management key and team id
+Vault holds under the `grok-management` and `grok-team` provider ids.
+
+### The eight verdicts
+
+`KeyDiagnosis.Classify` reads the response status and the provider's own error body (code, type, message, reason —
+whatever JSON field carries it) and resolves to exactly one of:
+
+| Verdict | Plain words | Fix page |
+|---|---|---|
+| Key invalid or revoked | "wrong or revoked" | the provider's keys page |
+| Account not found | "account not found" | the provider's keys page |
+| Out of credits | "out of credits" | billing page (keys page if none) |
+| Spend cap reached | "spend cap reached" | billing page (keys page if none) |
+| Rate limited | "rate limited" | billing page (keys page if none) |
+| Wrong region or platform | "wrong region or platform" | the provider's keys page |
+| Blocked or no permission | "blocked or no permission" | the provider's keys page |
+| OK | "working" | none |
+
+A 5xx, or a 4xx whose body blames neither the key nor the account, is reported as inconclusive instead of guessed —
+the row's status shows the raw HTTP code and "the key wasn't blamed", with no Fix button. The row's `Fix` button
+(`ProviderCreditsViewModel.FixCommand`) opens the diagnosis's `FixUrl` and only appears when the last check failed
+with one.
+
+### Balance
+
+For the providers that expose remaining credit — DeepSeek (`/user/balance`), Kimi (`/v1/users/me/balance`),
+OpenRouter (`/api/v1/key`), and Grok (xAI's prepaid-balance call via the management key) — `ProviderBalance` reads
+the amount and currency and appends it to the row as "(balance 12.50 USD)"; the view pulls it back out with a regex
+to show next to the provider's name. A balance at or below the provider's cutoff (zero, or negative for DeepSeek)
+reports "out of credits" even though the call itself succeeded.
+
+### Masked curl, copy with key
+
+Every checkable row shows the exact request `KeyProbe` will send, rendered as a `curl` command
+(`KeyProbe.CurlCommand`) with the key masked (`KeyProbe.Mask`: first four and last four characters around "...", or
+"****" when the key is too short to reveal any). `Copy` puts that masked command on the clipboard; `Copy with key`
+calls `ProviderCreditsViewModel.CurlWithKey()` — a plain method, never a bound property, so no binding, trace or log
+can surface the real key — and copies the same command with the real key in it.
+
+### Keys outside Vault
+
+`StrayKeyScanner.Find()` scans user and machine environment variables for LLM key names — the known ones
+(`OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, ...) and app-specific variables built on their prefix
+(`OPENAI_TUTOR_API_KEY`) — and lists each as a problem at the top of the tab with the exact PowerShell command that
+removes it (machine scope needs an elevated prompt). Any stray key, or any row whose last check failed, turns the
+tab's own status light `Bad` so the owner finds it from the app's cog without opening the tab first.
+
 ## Configuration
 
 | Variable | Default | Meaning |
