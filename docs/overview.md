@@ -76,9 +76,9 @@ behaviour, edge cases and exceptions inline.
   finished product.
 - **How to think about it:** [`BIBLE.md`](BIBLE.md) holds the laws, the architecture and the glossary.
 
-Until the Azure removal lands, the repo still carries `MindAttic.Vault.Desktop.Azure`, its tests and an Azure
-profile in Vault.Desktop; none of it has anything to connect to. `MindAttic.Vault.Dashboard` (the old LLM health
-monitor) is not part of the product.
+Azure is gone: no `MindAttic.Vault.Desktop.Azure` project, no Azure profile in Vault.Desktop, nothing left to
+connect to. `MindAttic.Vault.Dashboard` (the old RFC 0001 LLM health web app) is not part of the product and not
+in `MindAttic.Vault.slnx`; its folder's retirement is the owner's call.
 
 ## How the library resolves a key
 
@@ -189,7 +189,7 @@ dotnet pack MindAttic.Vault\MindAttic.Vault.csproj -c Release -o C:\LocalNuGet
 
 `run.ps1` is the shared deploy-lib menu: Redeploy builds Vault.Desktop.Wpf Debug and Release to
 `R:\MindAttic\Apps\MindAttic.Vault`, and the Release build installs to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` and
-registers the `mindattic-vault://` handler. Vault is not deployed to Azure or Hetzner.
+registers the `mindattic-vault://` handler. Vault is local-only; `run.ps1` is the only deploy path.
 
 The pre-commit hook (`.githooks/pre-commit`) checks the trusted LLM keys live and blocks a code commit while one is
 dead. A commit that only touches `docs/`, Markdown or `.githooks/` skips the check (M.VALT-T218);
