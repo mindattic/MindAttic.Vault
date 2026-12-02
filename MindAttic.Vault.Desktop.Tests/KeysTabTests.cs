@@ -320,17 +320,34 @@ public sealed class KeyProbeTests
     }
 
     [TestCase(HttpStatusCode.Unauthorized, KeyFailureKind.Auth)]
-    [TestCase(HttpStatusCode.Forbidden, KeyFailureKind.Auth)]
+    [TestCase(HttpStatusCode.Forbidden, KeyFailureKind.Blocked)]
     [TestCase(HttpStatusCode.PaymentRequired, KeyFailureKind.Quota)]
     [TestCase(HttpStatusCode.TooManyRequests, KeyFailureKind.RateLimited)]
-    public async Task Refusals_are_classified_like_KeySelector(HttpStatusCode status, KeyFailureKind kind)
+    public async Task Refusals_without_a_provider_code_are_classified_by_status(HttpStatusCode status, KeyFailureKind kind)
     {
         var result = await new KeyProbe(new ScriptedHandler(status)).TestAsync("openai", "sk-x");
 
         Assert.That(result.Outcome, Is.EqualTo(KeyTestOutcome.KeyFailed));
         Assert.That(result.FailureKind, Is.EqualTo(kind));
         Assert.That(result.Message, Does.Not.Contain("sk-x"));
+        Assert.That(result.FixUrl, Is.Not.Null);
         if (kind == KeyFailureKind.RateLimited) Assert.That(result.RetryAfter, Is.EqualTo(TimeSpan.FromSeconds(30)));
+    }
+
+    [TestCase("claude", HttpStatusCode.TooManyRequests, "{\"error\":{\"type\":\"rate_limit_error\",\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}}}", KeyFailureKind.SpendCap, true)]
+    [TestCase("claude", HttpStatusCode.BadRequest, "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Your credit balance is too low\"}}", KeyFailureKind.Quota, true)]
+    [TestCase("openai", HttpStatusCode.TooManyRequests, "{\"error\":{\"code\":\"insufficient_quota\"}}", KeyFailureKind.Quota, true)]
+    [TestCase("openai", HttpStatusCode.Forbidden, "{\"error\":{\"code\":\"unsupported_country_region_territory\"}}", KeyFailureKind.WrongRegion, false)]
+    [TestCase("openrouter", HttpStatusCode.Unauthorized, "{\"error\":{\"message\":\"User not found.\",\"code\":401}}", KeyFailureKind.AccountNotFound, false)]
+    [TestCase("gemini", HttpStatusCode.BadRequest, "[{\"error\":{\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}]", KeyFailureKind.Auth, false)]
+    [TestCase("gemini", HttpStatusCode.Forbidden, "{\"error\":{\"status\":\"PERMISSION_DENIED\"}}", KeyFailureKind.Blocked, false)]
+    public async Task Refusals_are_diagnosed_from_the_provider_code(string provider, HttpStatusCode status, string body, KeyFailureKind kind, bool billing)
+    {
+        var result = await new KeyProbe(new ScriptedHandler(status, body: body)).TestAsync(provider, "sk-x");
+        var info = ProviderCatalog.Get(provider);
+
+        Assert.That(result.FailureKind, Is.EqualTo(kind));
+        Assert.That(result.FixUrl, Is.EqualTo(billing ? info.BillingUrl ?? info.KeyPageUrl : info.KeyPageUrl));
     }
 
     [Test]

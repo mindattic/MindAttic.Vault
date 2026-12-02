@@ -16,8 +16,11 @@ public enum KeyTestOutcome
     Inconclusive,
 }
 
-/// <summary>A key test's result. Its message names the provider and status, never the key.</summary>
-public sealed record KeyTestResult(KeyTestOutcome Outcome, string Message, KeyFailureKind? FailureKind = null, TimeSpan? RetryAfter = null);
+/// <summary>
+/// A key test's result. Its message names the provider and status, never the key; <paramref name="FixUrl"/> is
+/// the page that fixes a refusal (the provider's keys or billing page).
+/// </summary>
+public sealed record KeyTestResult(KeyTestOutcome Outcome, string Message, KeyFailureKind? FailureKind = null, TimeSpan? RetryAfter = null, string? FixUrl = null);
 
 /// <summary>One cheap authenticated call per provider, to see whether a key works.</summary>
 public interface IKeyTester
@@ -32,8 +35,8 @@ public interface IKeyTester
 /// <c>GET {BaseUrl}/models</c>, with the key as a bearer token. Overrides: <c>claude</c> sends <c>x-api-key</c> and
 /// <c>anthropic-version</c>; <c>cohere</c> POSTs <c>/v1/check-api-key</c> and reads <c>valid</c>; <c>deepseek</c>
 /// reads <c>/user/balance</c> and its <c>is_available</c>; <c>elevenlabs</c> sends <c>xi-api-key</c>; <c>perplexity</c>
-/// has no call that doesn't spend credit, so it says so. Statuses are classified with
-/// <see cref="KeySelector.Classify(System.Net.HttpStatusCode)"/>. Outbound HTTPS only, through an injectable handler.
+/// has no call that doesn't spend credit, so it says so. Refusals are classified from status plus the provider's
+/// error code by <see cref="KeyDiagnosis.Classify"/>. Outbound HTTPS only, through an injectable handler.
 /// </summary>
 public sealed class KeyProbe : IKeyTester
 {
@@ -54,11 +57,11 @@ public sealed class KeyProbe : IKeyTester
         })),
         ["cohere"] = new(p => On(p, HttpMethod.Post, "/v1/check-api-key", Bearer, body =>
             body.TryGetProperty("valid", out var valid) && valid.ValueKind == JsonValueKind.False
-                ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} says the key isn't valid", KeyFailureKind.Auth)
+                ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} says the key isn't valid", KeyFailureKind.Auth, FixUrl: KeyDiagnosis.FixUrlFor(p, KeyFailureKind.Auth))
                 : null)),
         ["deepseek"] = new(p => On(p, HttpMethod.Get, "/user/balance", Bearer, body =>
             body.TryGetProperty("is_available", out var available) && available.ValueKind == JsonValueKind.False
-                ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} accepted the key but the account is out of credit", KeyFailureKind.Quota)
+                ? new(KeyTestOutcome.KeyFailed, $"{p.DisplayName} accepted the key but the account is out of credit", KeyFailureKind.Quota, FixUrl: KeyDiagnosis.FixUrlFor(p, KeyFailureKind.Quota))
                 : null)),
         ["elevenlabs"] = new(_ => new(HttpMethod.Get, new Uri("https://api.elevenlabs.io/v1/models"), (h, key) => h.Add("xi-api-key", key))),
         ["perplexity"] = new(null, "Perplexity has no free key check: every call it offers spends credit, so the key wasn't tested"),
@@ -78,7 +81,7 @@ public sealed class KeyProbe : IKeyTester
         var provider = ProviderCatalog.Get(providerId);
         if (Overrides.TryGetValue(provider.Id, out var o) && o.NotCheckable is { } why) return new(KeyTestOutcome.NotAvailable, why);
         if (ProbeFor(provider) is not { } probe) return new(KeyTestOutcome.NotAvailable, "Test not available");
-        if (string.IsNullOrWhiteSpace(key)) return new(KeyTestOutcome.KeyFailed, "No key to test", KeyFailureKind.Auth);
+        if (string.IsNullOrWhiteSpace(key)) return new(KeyTestOutcome.KeyFailed, "No key to test", KeyFailureKind.Auth, FixUrl: provider.KeyPageUrl);
 
         using var request = new HttpRequestMessage(probe.Method, probe.Url);
         probe.Authorize(request.Headers, key.Trim());
@@ -89,16 +92,17 @@ public sealed class KeyProbe : IKeyTester
             var status = (int)response.StatusCode;
             if (response.IsSuccessStatusCode)
             {
-                if (probe.ReadBody is not null && await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false) is { } body
+                if (probe.ReadBody is not null && await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false) is { ValueKind: JsonValueKind.Object } body
                     && probe.ReadBody(body) is { } verdict)
                     return verdict;
                 return new(KeyTestOutcome.Ok, $"{provider.DisplayName} accepted the key (HTTP {status})");
             }
-            if (KeySelector.Classify(response.StatusCode) is { } kind)
+            var error = await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
+            if (KeyDiagnosis.Classify(provider, status, error) is { Failure: { } kind } diagnosis)
             {
                 var retryAfter = response.Headers.RetryAfter?.Delta
                                  ?? (response.Headers.RetryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : null);
-                return new(KeyTestOutcome.KeyFailed, $"{provider.DisplayName} refused the key (HTTP {status}, {Describe(kind)})", kind, retryAfter);
+                return new(KeyTestOutcome.KeyFailed, $"{provider.DisplayName} refused the key (HTTP {status}, {diagnosis.Plain})", kind, retryAfter, diagnosis.FixUrl);
             }
             return new(KeyTestOutcome.Inconclusive, $"{provider.DisplayName} answered HTTP {status}; the key wasn't blamed");
         }
@@ -142,18 +146,11 @@ public sealed class KeyProbe : IKeyTester
         {
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
+            return document.RootElement.ValueKind is JsonValueKind.Object or JsonValueKind.Array ? document.RootElement.Clone() : null;
         }
         catch (JsonException)
         {
             return null;
         }
     }
-
-    private static string Describe(KeyFailureKind kind) => kind switch
-    {
-        KeyFailureKind.Auth => "wrong or revoked",
-        KeyFailureKind.Quota => "out of quota",
-        _ => "rate limited",
-    };
 }

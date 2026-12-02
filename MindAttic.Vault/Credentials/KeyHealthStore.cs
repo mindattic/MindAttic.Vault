@@ -10,10 +10,18 @@ public enum KeyFailureKind
 {
     /// <summary>401/403: the key is wrong or revoked. Needs the user.</summary>
     Auth,
-    /// <summary>402 or an explicit quota/billing error. Needs the user.</summary>
+    /// <summary>402 or an explicit quota/billing error: out of credits. Needs the user.</summary>
     Quota,
     /// <summary>429: back off until the cool-down ends.</summary>
     RateLimited,
+    /// <summary>The key's account or organization no longer exists. Needs the user.</summary>
+    AccountNotFound,
+    /// <summary>A spend cap the user (or the provider) set has been reached. Needs the user.</summary>
+    SpendCap,
+    /// <summary>The key belongs to another region or platform than the endpoint called. Needs the user.</summary>
+    WrongRegion,
+    /// <summary>The key works but is blocked or lacks permission. Needs the user.</summary>
+    Blocked,
 }
 
 /// <summary>A key's status as Vault.Desktop shows it.</summary>
@@ -27,7 +35,7 @@ public sealed class KeyHealth
     public KeyFailureKind? FailureKind { get; set; }
     public DateTimeOffset? CoolDownUntilUtc { get; set; }
 
-    /// <summary>Set by an Auth or Quota failure; cleared by a success or by the user.</summary>
+    /// <summary>Set by any failure but a rate limit; cleared by a success or by the user.</summary>
     public bool Failed { get; set; }
 
     /// <summary>The status at <paramref name="now"/> for a key that may be <paramref name="disabled"/>.</summary>
