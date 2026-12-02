@@ -23,8 +23,9 @@ namespace MindAttic.Vault.Credentials;
 /// <para><b>Thread safety:</b> safe for concurrent reads and writes within a
 /// single process — all operations are serialised through an internal lock.
 /// Writers in other processes (or other instances on the same directory) are serialised
-/// by an exclusive <c>tokens.json.lock</c> file held across each Set/Remove read-modify-write, and
-/// readers never see a half-written file thanks to the atomic temp-file-then-rename swap in
+/// by an exclusive <c>tokens.json.lock</c> file held across each Set/Remove read-modify-write and
+/// deleted on release, so it's transient rather than a permanent fixture; readers
+/// never see a half-written file thanks to the atomic temp-file-then-rename swap in
 /// <see cref="WriteAll"/>.</para>
 ///
 /// <para><b>Case sensitivity:</b> token names are matched case-insensitively
@@ -286,22 +287,24 @@ public sealed class TokenStore
 
     // Exclusive lock file shared by every process and instance writing this directory. A file lock (not a
     // named Mutex) because Mutex is thread-affine and the async overloads can resume on another thread.
-    private FileStream AcquireFileLock()
+    // Deleted on release (see FileLock) so it's transient rather than a permanent fixture left beside
+    // tokens.json after every save.
+    private IDisposable AcquireFileLock()
     {
         var path = Path.Combine(Directory, LockFile);
         while (true)
         {
-            if (TryOpenLock(path, out var stream)) return stream!;
+            if (TryOpenLock(path, out var stream)) return new FileLock(stream!, path);
             Thread.Sleep(5);
         }
     }
 
-    private async Task<FileStream> AcquireFileLockAsync(CancellationToken cancellationToken)
+    private async Task<IDisposable> AcquireFileLockAsync(CancellationToken cancellationToken)
     {
         var path = Path.Combine(Directory, LockFile);
         while (true)
         {
-            if (TryOpenLock(path, out var stream)) return stream!;
+            if (TryOpenLock(path, out var stream)) return new FileLock(stream!, path);
             await Task.Delay(5, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -314,6 +317,21 @@ public sealed class TokenStore
             return true;
         }
         catch (IOException) { stream = null; return false; }
+    }
+
+    // Releases the exclusive handle, then deletes the lock file so it doesn't linger
+    // beside tokens.json. Best-effort: another process may already be mid-open on the
+    // same path (it will just recreate the file), so a failed delete is swallowed.
+    private sealed class FileLock : IDisposable
+    {
+        private readonly FileStream stream;
+        private readonly string path;
+        public FileLock(FileStream stream, string path) { this.stream = stream; this.path = path; }
+        public void Dispose()
+        {
+            stream.Dispose();
+            try { File.Delete(path); } catch { /* best-effort */ }
+        }
     }
 
     /// <summary>

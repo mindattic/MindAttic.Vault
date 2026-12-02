@@ -25,7 +25,8 @@ namespace MindAttic.Vault.Credentials;
 /// <para><b>Thread safety:</b> safe for concurrent reads. Writes within a single
 /// process are serialised by an internal lock. Writers in other processes (or other
 /// instances on the same directory) are serialised by an exclusive
-/// <c>providers.json.lock</c> file held across each read-modify-write, and readers
+/// <c>providers.json.lock</c> file held across each read-modify-write and deleted
+/// on release, so it's transient rather than a permanent fixture; readers
 /// never see a half-written file thanks to the atomic
 /// <see cref="File.Replace(string, string, string?)"/> swap in <see cref="WriteProvidersJson"/>.</para>
 /// </summary>
@@ -251,12 +252,14 @@ public class CredentialStore : ICredentialStore, IRotatingKeyStore
     // held across the read-modify-write + atomic swap so two processes' File.Replace
     // calls on providers.json can never interleave (the race behind "Unable to remove
     // the file to be replaced" / file-exists errors with several writers at once).
-    private FileStream AcquireFileLock()
+    // Deleted on release (see FileLock) so it's transient rather than a permanent
+    // fixture left beside providers.json after every save.
+    private IDisposable AcquireFileLock()
     {
         var path = Path.Combine(Directory, LockFile);
         while (true)
         {
-            if (TryOpenLock(path, out var stream)) return stream!;
+            if (TryOpenLock(path, out var stream)) return new FileLock(stream!, path);
             Thread.Sleep(5);
         }
     }
@@ -269,6 +272,21 @@ public class CredentialStore : ICredentialStore, IRotatingKeyStore
             return true;
         }
         catch (IOException) { stream = null; return false; }
+    }
+
+    // Releases the exclusive handle, then deletes the lock file so it doesn't linger
+    // beside providers.json. Best-effort: another process may already be mid-open on
+    // the same path (it will just recreate the file), so a failed delete is swallowed.
+    private sealed class FileLock : IDisposable
+    {
+        private readonly FileStream stream;
+        private readonly string path;
+        public FileLock(FileStream stream, string path) { this.stream = stream; this.path = path; }
+        public void Dispose()
+        {
+            stream.Dispose();
+            try { File.Delete(path); } catch { /* best-effort */ }
+        }
     }
 
     // ── providers.json helpers ──────────────────────────────────────────────────
