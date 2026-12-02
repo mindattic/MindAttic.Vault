@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace MindAttic.Vault.Credentials;
@@ -81,6 +81,27 @@ public sealed class KeyProbe : IKeyTester
     }
 
     public bool CanTest(string providerId) => ProbeFor(ProviderCatalog.Get(providerId)) is not null;
+
+    /// <summary>
+    /// The exact request <see cref="TestAsync"/> sends for this provider, as a curl command line (method, URL and
+    /// auth headers), with <paramref name="key"/> in it as given: pass <see cref="Mask"/>'s result to show it, the
+    /// real key to copy it. Null when the provider has no key check.
+    /// </summary>
+    public static string? CurlCommand(string providerId, string key)
+    {
+        if (ProbeFor(ProviderCatalog.Get(providerId)) is not { } probe) return null;
+        using var request = new HttpRequestMessage(probe.Method, probe.Url);
+        probe.Authorize(request.Headers, key.Trim());
+        var headers = request.Headers.Select(h => $" -H \"{h.Key}: {string.Join(", ", h.Value)}\"");
+        return $"curl -X {probe.Method.Method} \"{probe.Url.AbsoluteUri}\"{string.Concat(headers)}";
+    }
+
+    /// <summary>A key safe to show: its first and last four characters around "...", or "****" when it's too short to reveal any.</summary>
+    public static string Mask(string key)
+    {
+        var trimmed = key.Trim();
+        return trimmed.Length >= 12 ? $"{trimmed[..4]}...{trimmed[^4..]}" : "****";
+    }
 
     public async Task<KeyTestResult> TestAsync(string providerId, string key, CancellationToken cancellationToken = default)
     {
