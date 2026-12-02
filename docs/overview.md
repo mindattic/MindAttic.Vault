@@ -11,6 +11,61 @@ MindAttic.Vault is the one home for keys and settings across every MindAttic app
 It is for the MindAttic apps and their owner: apps read their keys and settings through the library, and the owner
 edits them in one place instead of a settings screen per app.
 
+## Why
+
+- Stop hand-rolling `Load()`, `Save()` and environment-overlay plumbing in every service; one library replaces it.
+- Ship the same code to a developer laptop, Azure App Service, Azure Container Apps or AKS with no changes between
+  environments.
+- Define secrets once under `MindAttic:Vault` and have local files, environment variables, App Service settings and
+  Key Vault all resolve into the same shape.
+- Keep production read-only: configuration-backed stores throw on writes, so a deployed app never mutates its
+  secrets.
+- Keep existing `%APPDATA%` keyrings working; they surface as a first-class `IConfigurationSource`, so migrating is
+  zero-risk.
+- Take no Azure SDK dependency in the core package; wire Key Vault, AWS or GCP providers upstream and Vault reads
+  them through `IConfiguration`.
+
+## Features
+
+### Credential resolution
+
+- `LlmCredentialResolver` and `BrokerCredentialResolver` chain `IConfiguration` in front of a writable file store;
+  reads walk config, then file, then null, and writes go to the file store only.
+- `ConfigurationCredentialStore` is a read-only view over any configuration section; every write method throws
+  `NotSupportedException`.
+- `CompositeCredentialStore` chains any number of stores: first non-null read wins, writes target the first writable
+  store.
+- `AppScopedCredentialStore` gives each app its own key per provider (namespaced as `appId-provider`), falling back
+  to the shared key when the app has none.
+- `IRotatingKeyStore` lets a provider hold a pool of keys in priority order, each with an optional label, while the
+  first key stays mirrored to the plain `apiKey` field for single-key callers.
+
+### File stores
+
+- `LlmCredentialStore`, `BrokerCredentialStore` and `FtpCredentialStore` read and write the canonical bucket files
+  under `%APPDATA%\MindAttic\<Bucket>\`.
+- `TokenStore` holds single-secret buckets such as GitHub or USPS tokens.
+- Writes are atomic (temp file plus `File.Replace`). Settings files keep a `.bak`; credential files
+  (`providers.json`, `tokens.json`, `ftp.json`) keep none, so a replaced secret isn't left on disk. Malformed files
+  are recovered from instead of crashing the host, and a `providers.json` or `tokens.json` that no longer parses is
+  copied aside as `<file>.corrupt-<timestamp>` before a write replaces it.
+
+### Settings and paths
+
+- `JsonSettingsStore<T>` loads, saves and updates per-app JSON settings, roaming or local, with sync and async APIs.
+- `VaultPaths` replaces scattered `Path.Combine(APPDATA, "MindAttic", ...)` path math and works cross-platform.
+- `EnvironmentOverlay` and `KeyResolver` compose environment-variable overlays and custom resolution chains for code
+  without a DI host.
+
+### Dependency injection
+
+- `services.AddMindAtticVault()` for console and desktop apps (file stores only).
+- `services.AddMindAtticVault(builder.Configuration)` for web and worker hosts (cloud-native resolvers).
+- `services.AddVaultAppSettings<T>("MyApp")` for a roaming settings store.
+
+Every public type ships XML doc comments (`MindAttic.Vault.xml` is emitted at build time), so IntelliSense explains
+behaviour, edge cases and exceptions inline.
+
 ## Scope
 
 - **The complete product:** [`SPEC.md`](SPEC.md) lists every epic, feature and story of the finished Vault, built or
@@ -37,6 +92,61 @@ llm.GetKey("claude")  -->  LlmCredentialResolver
 ```
 
 The first non-blank value wins. Writes go to the file store only; a configuration-backed store throws on write.
+
+## Quick start
+
+Prerequisites: the .NET 9 or .NET 10 SDK and a reference to the `MindAttic.Vault` package (see
+[Build, run and deploy](#build-run-and-deploy) to pack it yourself).
+
+```csharp
+// Program.cs
+using MindAttic.Vault.Configuration;
+using MindAttic.Vault.DependencyInjection;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration
+    .AddJsonFile("appsettings.json", optional: true)
+    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true)
+    .AddMindAtticVaultFiles()                 // %APPDATA%\MindAttic\... single local source of truth
+    .AddEnvironmentVariables();
+
+builder.Services.AddMindAtticVault(builder.Configuration);
+builder.Services.AddSingleton<MyService>();
+```
+
+```csharp
+// MyService.cs
+using MindAttic.Vault.Credentials;
+
+public class MyService(LlmCredentialResolver llm, BrokerCredentialResolver brokers)
+{
+    public string? Claude      => llm.GetKey("claude");
+    public string? AlpacaPaper => brokers.GetKey("alpaca-paper");
+}
+```
+
+Set a secret once and every MindAttic project on the machine sees it. Edit the bucket file directly, or use the
+writable store API:
+
+```csharp
+LlmCredentialStore.Default.SetKey("claude", "sk-ant-...");           // LLM\providers.json
+BrokerCredentialStore.Default.SetBrokerCreds("alpaca-paper",
+    new BrokerCredentialStore.BrokerCreds("PK...", "S...", null));   // Brokers\providers.json
+TokenStore.ForBucket("Tokens").Set("github", "ghp_...");             // Tokens\tokens.json
+FtpCredentialStore.Default.Set(new FtpCredentialStore.FtpCreds(
+    "ftp.example.com", 21, "user@example.com", "pw", true,
+    "prod.example.net", null));                                      // Ftp\ftp.json
+```
+
+The equivalent `%APPDATA%\MindAttic\LLM\providers.json`:
+
+```json
+{ "claude": { "type": "anthropic", "apiKey": "sk-ant-..." } }
+```
+
+`FtpCredentialStore.Default.TryGetJson()` returns the exact flat JSON blob that MindAttic.Deploy's
+`MINDATTIC_FTP_JSON` environment variable expects, with no reshaping at the call site.
 
 ## Buckets on disk
 
