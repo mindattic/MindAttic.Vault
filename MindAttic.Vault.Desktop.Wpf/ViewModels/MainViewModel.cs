@@ -111,7 +111,7 @@ public sealed class MainViewModel : ObservableObject
         set => Set(ref statusText, value);
     }
 
-    /// <summary>Why the selected Profile can't load (e.g. Azure not signed in), or null.</summary>
+    /// <summary>Why the selected Profile can't load, or null.</summary>
     public string? ProfileNotice
     {
         get => profileNotice;

@@ -12,18 +12,18 @@ public sealed record ProfileReadiness(bool IsReady, string? Message = null)
 }
 
 /// <summary>
-/// A named backend for every tab: <c>Desktop</c> (local AppData files) or <c>Azure</c> (App Configuration
-/// + Key Vault). Tabs and fields are identical in every Profile; only where values load from and save to
-/// changes. A future platform is one more implementation.
+/// A named backend for every tab: <c>Desktop</c> (local AppData files) today. Tabs and fields are identical
+/// in every Profile; only where values load from and save to changes. A future platform is one more
+/// implementation.
 /// </summary>
 public interface IProfile
 {
-    /// <summary>Stable id, e.g. <c>Desktop</c>, <c>Azure</c>. Remembered in Desktop's state.</summary>
+    /// <summary>Stable id, e.g. <c>Desktop</c>. Remembered in Desktop's state.</summary>
     string Id { get; }
 
     string DisplayName { get; }
 
-    /// <summary>Checked before Load/Save; Azure answers NeedsSetup until signed in and mapped.</summary>
+    /// <summary>Checked before Load/Save; a Profile that needs setup first answers NeedsSetup.</summary>
     Task<ProfileReadiness> GetReadinessAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Settings values per app.</summary>
@@ -37,9 +37,9 @@ public interface IProfile
     /// Hosting). A Profile that doesn't implement them shows the Credentials tab read-only with this note.
     /// </summary>
     ICredentialGroupBackend CredentialGroups => new ReadOnlyCredentialGroupBackend(
-        $"Credential groups can't be edited in {DisplayName} yet; switch to the Desktop Profile to edit this PC's. (Azure support: M.VALT-T63.)");
+        $"Credential groups can't be edited in {DisplayName} yet; switch to the Desktop Profile to edit this PC's.");
 
-    /// <summary>Who is making changes, for the audit log (Windows user, or the Azure UPN).</summary>
+    /// <summary>Who is making changes, for the audit log (the Windows user).</summary>
     string Actor { get; }
 }
 

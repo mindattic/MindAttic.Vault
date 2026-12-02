@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Windows;
 using MindAttic.Vault.Credentials;
 using MindAttic.Vault.Desktop.Profiles;
@@ -72,26 +71,24 @@ public sealed class DesktopStateTests
     public async Task Profile_tab_and_collapsed_groups_are_remembered_and_restored()
     {
         var desktop = WithClaudeKey("Desktop");
-        var azure = WithClaudeKey("Azure");
+        var remote = WithClaudeKey("Remote");
         using (var keeper = new DesktopStateKeeper())
         {
-            var first = Main(keeper, desktop, azure);
+            var first = Main(keeper, desktop, remote);
             await first.InitializeAsync();
-            await first.SwitchProfileAsync(azure);
+            await first.SwitchProfileAsync(remote);
             first.SelectedTab = first.AppTabs.Single(t => t.AppId == "Beta");
             first.Keys.Groups.Single(g => g.Title == "Brokers").IsExpanded = false;
-            keeper.Update(s => s.AzureEnvironments = new JsonObject { ["prod"] = "opaque" });
         }
 
         using var reopened = new DesktopStateKeeper();
-        var second = Main(reopened, WithClaudeKey("Desktop"), WithClaudeKey("Azure"));
+        var second = Main(reopened, WithClaudeKey("Desktop"), WithClaudeKey("Remote"));
         await second.InitializeAsync();
 
-        Assert.That(second.SelectedProfile!.Id, Is.EqualTo("Azure"));
+        Assert.That(second.SelectedProfile!.Id, Is.EqualTo("Remote"));
         Assert.That(second.SelectedTab!.Id, Is.EqualTo("app:Beta"));
         Assert.That(second.Keys.Groups.Single(g => g.Title == "Brokers").IsExpanded, Is.False);
         Assert.That(second.Keys.Groups.Single(g => g.Title == "LLM providers").IsExpanded, Is.True);
-        Assert.That(reopened.State.AzureEnvironments!["prod"]!.GetValue<string>(), Is.EqualTo("opaque"));
     }
 
     [Test]

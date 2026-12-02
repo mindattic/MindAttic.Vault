@@ -14,7 +14,7 @@ public sealed class CompositionTests
         using var services = DesktopServices.Build();
 
         var main = services.GetRequiredService<MainViewModel>();
-        Assert.That(main.Profiles.Select(p => p.Id), Is.EqualTo(new[] { "Desktop", "Azure" }), "Desktop first, then every registered Profile");
+        Assert.That(main.Profiles.Select(p => p.Id), Is.EqualTo(new[] { "Desktop" }), "Desktop is the only registered Profile");
     }
 
     [Test]

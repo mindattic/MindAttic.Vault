@@ -291,11 +291,11 @@ public sealed class CredentialsTabTests
     [Test]
     public async Task A_profile_without_credential_groups_shows_the_tab_read_only_with_a_note()
     {
-        var azure = new FakeProfile("Azure", "Azure (test)");
-        Assert.That(await main.SwitchProfileAsync(azure), Is.True);
+        var remote = new FakeProfile("Remote", "Remote (test)");
+        Assert.That(await main.SwitchProfileAsync(remote), Is.True);
 
         Assert.That(main.Credentials.Groups, Is.Empty);
-        Assert.That(main.Credentials.Notice, Does.Contain("can't be edited in Azure (test)").And.Contain("M.VALT-T63"));
+        Assert.That(main.Credentials.Notice, Does.Contain("can't be edited in Remote (test)"));
     }
 
     [Test]

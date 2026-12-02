@@ -5,7 +5,7 @@ using MindAttic.Vault.Desktop.Profiles;
 namespace MindAttic.Vault.Desktop.ViewModels;
 
 /// <summary>
-/// A Profile's own setup screen (Azure: sign-in and the resource picker), registered next to the Profile in DI. Its
+/// A Profile's own setup screen, registered next to the Profile in DI. Its
 /// view is the DataTemplate keyed on <see cref="ViewModel"/>'s type. Shown as the first tab while that Profile is selected.
 /// </summary>
 public sealed record ProfileSetup(string ProfileId, string Title, INotifyPropertyChanged ViewModel);

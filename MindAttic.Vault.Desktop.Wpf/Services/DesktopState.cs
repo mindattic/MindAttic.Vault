@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text.Json.Nodes;
 using System.Windows;
 using MindAttic.Vault.Settings;
 
@@ -7,8 +6,7 @@ namespace MindAttic.Vault.Desktop.Services;
 
 /// <summary>
 /// What Vault.Desktop remembers between runs, in <c>%APPDATA%\MindAttic\Vault.Desktop\state.json</c>. Nothing secret:
-/// Profile and tab ids, window bounds, collapsed groups, and an opaque slot the Azure Profile may use for its
-/// environment mappings.
+/// Profile and tab ids, window bounds, and collapsed groups.
 /// </summary>
 public sealed class VaultDesktopState
 {
@@ -21,9 +19,6 @@ public sealed class VaultDesktopState
 
     /// <summary>Keys tab groups the user collapsed.</summary>
     public List<string> CollapsedGroups { get; set; } = new();
-
-    /// <summary>Azure environment mappings, owned by the Azure Profile (opaque here).</summary>
-    public JsonObject? AzureEnvironments { get; set; }
 }
 
 /// <summary>The normal (restored) window rectangle in device-independent pixels, and whether it was maximized.</summary>
