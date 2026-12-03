@@ -255,8 +255,8 @@ dotnet pack MindAttic.Vault\MindAttic.Vault.csproj -c Release -o C:\LocalNuGet
 ```
 
 `run.ps1` is the shared deploy-lib menu: Redeploy builds Vault.Desktop.Wpf Release flat into
-`R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550), and the Release build installs to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` and
-registers the `mindattic-vault://` handler. Vault is local-only; `run.ps1` is the only deploy path.
+`R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550), its one copy, and
+registers the `mindattic-vault://` handler for it there; `VaultSettings.Open` starts the same exe. Vault is local-only; `run.ps1` is the only deploy path.
 
 The pre-commit hook (`.githooks/pre-commit`) checks the trusted LLM keys live and blocks a code commit while one is
 dead. A commit that only touches `docs/`, Markdown or `.githooks/` skips the check (M.VALT-T218);

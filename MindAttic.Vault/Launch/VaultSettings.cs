@@ -106,6 +106,9 @@ public static class VaultDesktopContract
 {
     public const string ExeName = "MindAttic.Vault.Desktop.Wpf.exe";
     public const string ExePathEnvVar = "MINDATTIC_VAULT_DESKTOP_EXE";
+    public const string ReleaseRepo = "MindAttic.Vault";
+
+    /// <summary>The pre-MAT-T550 install folder under <c>%LOCALAPPDATA%\MindAttic</c>, still found on machines not yet redeployed.</summary>
     public const string InstallFolder = "Vault.Desktop";
 
     /// <summary>Per-user pipe; created with <see cref="PipeOptions.CurrentUserOnly"/> so no other user can reach it.</summary>
@@ -114,12 +117,15 @@ public static class VaultDesktopContract
     /// <summary>Per-user single-instance mutex.</summary>
     public static string MutexName { get; } = @"Local\MindAttic.Vault.Desktop." + UserTag();
 
-    /// <summary>Default install location: <c>%LOCALAPPDATA%\MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe</c>.</summary>
-    public static string DefaultExePath => Path.Combine(VaultPaths.LocalApp(InstallFolder), ExeName);
+    /// <summary>The one deployed copy: <c>&lt;Release&gt;\MindAttic.Vault\MindAttic.Vault.Desktop.Wpf.exe</c> (MAT-T550).</summary>
+    public static string DefaultExePath => Path.Combine(WorkspacePaths.ReleaseApp(ReleaseRepo), ExeName);
+
+    /// <summary>The old second copy: <c>%LOCALAPPDATA%\MindAttic\Vault.Desktop\MindAttic.Vault.Desktop.Wpf.exe</c>.</summary>
+    public static string LegacyExePath => Path.Combine(VaultPaths.LocalApp(InstallFolder), ExeName);
 
     /// <summary>
     /// Where the Desktop exe is: <see cref="ExePathEnvVar"/> when set and present, else
-    /// <see cref="DefaultExePath"/>, else the first match on PATH; null when it isn't installed.
+    /// <see cref="DefaultExePath"/>, else <see cref="LegacyExePath"/>, else the first match on PATH; null when it isn't installed.
     /// </summary>
     public static string? FindExe(Func<string, string?>? getEnv = null, Func<string, bool>? exists = null)
     {
@@ -128,6 +134,7 @@ public static class VaultDesktopContract
         var overridePath = getEnv(ExePathEnvVar);
         if (!string.IsNullOrWhiteSpace(overridePath) && exists(overridePath)) return overridePath;
         if (exists(DefaultExePath)) return DefaultExePath;
+        if (exists(LegacyExePath)) return LegacyExePath;
         foreach (var dir in (getEnv("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             string candidate;

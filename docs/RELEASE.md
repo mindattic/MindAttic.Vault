@@ -16,8 +16,8 @@ are edited (RFC 0003, "LAMP").
 ## 2. The milestone: MindAttic.Vault Desktop 1.0, local only {#milestone}
 - **Milestone:** MS-26, "Vault Desktop 1.0, local only"
 - **Published means:** the `MindAttic.Vault` package (9.x) in `C:\LocalNuGet` for consumers, and
-  `MindAttic.Vault.Desktop.Wpf` deployed by `run.ps1` to `R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550) and
-  installed to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` with the `mindattic-vault://` handler.
+  `MindAttic.Vault.Desktop.Wpf` deployed by `run.ps1` to `R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550), its one
+  copy, with the `mindattic-vault://` handler registered for it.
 - **The natural stopping point:** LAMP is finished (every app migrated, M.VALT-T57). Azure was decommissioned on
   2026-11-26 (MAT-T297), so the Azure profile and its project are removed. Once they are gone and the README and
   BIBLE describe the local-only system as it is, Vault is one library and one desktop app with nothing

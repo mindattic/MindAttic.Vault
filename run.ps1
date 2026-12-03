@@ -14,16 +14,16 @@
 
     Vault's own differences, in the override block below:
       - Plan names the Desktop.Wpf project; the repo's other exes aren't deployed.
-      - PostBuild, after the Release build, installs that exe into %LOCALAPPDATA%\MindAttic\Vault.Desktop\
-        (VaultDesktopContract.DefaultExePath, where VaultSettings.Open finds it; MINDATTIC_VAULT_LOCAL_ROOT replaces
-        %LOCALAPPDATA%\MindAttic as in VaultPaths.LocalRoot), stopping only that installed copy first, and registers
-        the per-user mindattic-vault:// protocol handler (HKCU only) for it.
+      - PostBuild, after the Release build, registers the per-user mindattic-vault:// protocol handler (HKCU only)
+        for the deployed exe in the Release folder (VaultDesktopContract.DefaultExePath, where VaultSettings.Open finds
+        it; no second copy, MAT-T550), and points the user's MINDATTIC_VAULT_DESKTOP_EXE at it so apps on older Vault
+        packages, which look in %LOCALAPPDATA%\MindAttic\Vault.Desktop, find it too.
 
     Callers from before the shared menu: -Launch means -Redeploy -RunRelease.
 
 .EXAMPLE
     .\run.ps1                    the menu
-    .\run.ps1 -Redeploy          build and deploy Release, install that copy, register the protocol
+    .\run.ps1 -Redeploy          build and deploy Release, register the protocol for it
     .\run.ps1 -Redeploy -RunRelease -DryRun
 #>
 param(
@@ -43,18 +43,12 @@ $Override = @{
     PostBuild = {
         param($Config, $Out)
         if ($Config -ne 'Release') { return }
-        $name = 'MindAttic.Vault.Desktop.Wpf'
-        $localRoot = if ($env:MINDATTIC_VAULT_LOCAL_ROOT) { $env:MINDATTIC_VAULT_LOCAL_ROOT } else { Join-Path $env:LOCALAPPDATA 'MindAttic' }
-        $dest = Join-Path $localRoot 'Vault.Desktop'
-        $exe = Join-Path $dest "$name.exe"
-        Get-Process $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path -ieq $exe) } | ForEach-Object {
-            Write-Host "  Stopping the installed $name ($($_.Id))" -ForegroundColor DarkGray
-            $_ | Stop-Process -Force
-            $_.WaitForExit(10000) | Out-Null
+        $exe = Join-Path $Out 'MindAttic.Vault.Desktop.Wpf.exe'
+        $current = [Environment]::GetEnvironmentVariable('MINDATTIC_VAULT_DESKTOP_EXE', 'User')
+        if (-not $current -or -not (Test-Path -LiteralPath $current) -or $current -like "$env:LOCALAPPDATA\MindAttic\Vault.Desktop\*") {
+            [Environment]::SetEnvironmentVariable('MINDATTIC_VAULT_DESKTOP_EXE', $exe, 'User')
+            Write-Host "  MINDATTIC_VAULT_DESKTOP_EXE = $exe (for apps on Vault packages that look in %LOCALAPPDATA%)" -ForegroundColor DarkGray
         }
-        New-Item -ItemType Directory -Force -Path $dest | Out-Null
-        Copy-Item -LiteralPath (Join-Path $Out "$name.exe") -Destination $exe -Force
-        Write-Host "  Installed $exe" -ForegroundColor DarkGray
         $p = Start-Process -FilePath $exe -ArgumentList '--register-protocol' -Wait -PassThru -WindowStyle Hidden
         if ($p.ExitCode -ne 0) { Write-Warning "Protocol registration returned $($p.ExitCode)" } else { Write-Host '  Registered mindattic-vault:// for this user' -ForegroundColor DarkGray }
     }

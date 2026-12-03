@@ -61,7 +61,7 @@ public sealed class DeepLinkTests
         var opened = Ecosystem.WithRealRoots(() => VaultDesktopContract.FindExe());
         Assert.Multiple(() =>
         {
-            Assert.That(installed, Is.EqualTo(Path.Combine(Ecosystem.RealLocal, VaultDesktopContract.InstallFolder, VaultDesktopContract.ExeName)).IgnoreCase);
+            Assert.That(installed, Is.EqualTo(Path.Combine(Paths.WorkspacePaths.ReleaseApp(VaultDesktopContract.ReleaseRepo), VaultDesktopContract.ExeName)).IgnoreCase);
             Assert.That(exe, Is.EqualTo(installed).IgnoreCase, "the handler doesn't start the installed exe");
             Assert.That(File.Exists(exe), Is.True, "the registered exe doesn't exist");
             Assert.That(text, Is.EqualTo(ProtocolRegistration.CommandFor(exe!)).IgnoreCase, "the command doesn't pass the URL as one quoted argument");
