@@ -158,6 +158,10 @@ short-circuits.
   deliberately roaming so a user clearing an app's local cache can't take its logs with it). Unlike
   a credential bucket, `Logging` is not projected into `IConfiguration` and has no `providers.json`
   — see [M.VALT-§9](#M.VALT-§9).
+- **`WorkspacePaths`** (`Paths/`) — the machine's workspace root, Temp folder and `<Temp>\MindAttic\Apps`, chosen at
+  setup (M.ORCH-T2620, M.VALT-T263): `MINDATTIC_WORKSPACE` / `MINDATTIC_TEMP`, then `Workspace` / `TempFolder` in
+  `%LOCALAPPDATA%\MindAttic\Setup\setup.json`, then the defaults `D:\Projects\MindAttic` and `R:\`. Returned without a
+  trailing separator except a drive root. The C# twin of `mindattic-agent-standard\shared\paths.ps1`.
 - **`JsonSettingsStore<T>`** (`Settings/`) — *load/save/update* per-app JSON settings.
 
 ## 5. The Laws {#M.VALT-§5}

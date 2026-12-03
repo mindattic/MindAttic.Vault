@@ -54,6 +54,11 @@ edits them in one place instead of a settings screen per app.
 
 - `JsonSettingsStore<T>` loads, saves and updates per-app JSON settings, roaming or local, with sync and async APIs.
 - `VaultPaths` replaces scattered `Path.Combine(APPDATA, "MindAttic", ...)` path math and works cross-platform.
+- `WorkspacePaths` gives the machine's workspace root (`Workspace`, `Repo(name)`), Temp folder (`Temp`) and deployed-apps
+  folder (`Apps`, `<Temp>\MindAttic\Apps`), chosen at setup. First match wins: the `MINDATTIC_WORKSPACE` /
+  `MINDATTIC_TEMP` environment variable, then `Workspace` / `TempFolder` in
+  `%LOCALAPPDATA%\MindAttic\Setup\setup.json`, then today's defaults (e.g. `D:\Projects\MindAttic`, `R:\`). It is the
+  C# twin of `mindattic-agent-standard\shared\paths.ps1`; use it instead of hardcoding either path.
 - `EnvironmentOverlay` and `KeyResolver` compose environment-variable overlays and custom resolution chains for code
   without a DI host.
 

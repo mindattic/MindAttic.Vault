@@ -5,6 +5,7 @@ using MindAttic.Components.Wpf.Mvvm;
 using MindAttic.Vault.Credentials;
 using MindAttic.Vault.Desktop.Profiles;
 using MindAttic.Vault.Desktop.Services;
+using MindAttic.Vault.Paths;
 using MindAttic.Vault.Settings;
 using MindAttic.Vault.Settings.Manifest;
 
@@ -15,7 +16,7 @@ namespace MindAttic.Vault.Desktop.ViewModels;
 /// <param name="WorkspaceRoot">The folder whose <c>*/legion.json</c> files are offered; null when there is none.</param>
 public sealed record GetStartedSources(Func<KeyImporter?> Importer, Func<string?> WorkspaceRoot)
 {
-    /// <summary>The local named keys, and the workspace root from the Global settings (else D:\Projects\MindAttic when it exists).</summary>
+    /// <summary>The local named keys, and the workspace root from the Global settings (else <see cref="WorkspacePaths.Workspace"/> when it exists).</summary>
     public static GetStartedSources Default { get; } = new(
         () => new KeyImporter(NamedKeyStore.ForRoamingRoot()),
         () =>
@@ -26,7 +27,7 @@ public sealed record GetStartedSources(Func<KeyImporter?> Importer, Func<string?
                 if (!string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured)) return configured;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            const string fallback = @"D:\Projects\MindAttic";
+            var fallback = WorkspacePaths.Workspace;
             return Directory.Exists(fallback) ? fallback : null;
         });
 }
