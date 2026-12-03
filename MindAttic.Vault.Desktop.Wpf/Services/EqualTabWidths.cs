@@ -95,8 +95,12 @@ public static class EqualTabWidths
         var items = Containers(tabs);
         if (items.Count == 0) return 0;
         var widest = WidestNaturalWidth(items);
+        var changed = false;
         foreach (var t in items)
-            if (Math.Abs(t.MinWidth - widest) > 0.5) t.MinWidth = widest;
+            if (Math.Abs(t.MinWidth - widest) > 0.5) { t.MinWidth = widest; changed = true; }
+        // Forces the pending measure/arrange through now, so every tab's ActualWidth already matches before this
+        // returns; otherwise a tab that just grew past the others settles a render tick later than the rest (M.VALT-T262).
+        if (changed) tabs.UpdateLayout();
         return widest;
     }
 

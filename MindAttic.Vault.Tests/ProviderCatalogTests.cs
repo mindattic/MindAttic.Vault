@@ -49,6 +49,7 @@ public sealed class ProviderCatalogTests
     [TestCase("kling", "Kling AI")]
     [TestCase("runway", "Runway")]
     [TestCase("usps", "USPS")]
+    [TestCase("meshy-ai", "Meshy.Ai")]
     public void ProvidersAppsDeclareAreKnown(string id, string displayName)
     {
         Assert.That(ProviderCatalog.IsKnown(id), Is.True);
