@@ -39,6 +39,38 @@ public sealed class WorkspacePathsTests
         Assert.That(path, Is.EqualTo(@"D:\Projects\MindAttic"));
     }
 
+    [Test]
+    public void Release_EnvironmentVariable_Wins_OverSetupFile()
+    {
+        var path = WorkspacePaths.Resolve(WorkspacePaths.ReleaseEnvVar, "ReleaseFolder", WorkspacePaths.DefaultRelease(@"R:\"),
+            Env(WorkspacePaths.ReleaseEnvVar, @"E:\Release\"), Setup("""{ "ReleaseFolder": "F:\\Apps\\" }"""));
+        Assert.That(path, Is.EqualTo(@"E:\Release"));
+    }
+
+    [Test]
+    public void Release_SetupFile_Used_WhenNoEnvironmentVariable()
+    {
+        var path = WorkspacePaths.Resolve(WorkspacePaths.ReleaseEnvVar, "ReleaseFolder", WorkspacePaths.DefaultRelease(@"R:\"),
+            NoEnv, Setup("""{ "TempFolder": "T:\\", "ReleaseFolder": "F:\\Apps\\" }"""));
+        Assert.That(path, Is.EqualTo(@"F:\Apps"));
+    }
+
+    [Test]
+    public void Release_DefaultsTo_TempApps()
+    {
+        var path = WorkspacePaths.Resolve(WorkspacePaths.ReleaseEnvVar, "ReleaseFolder", WorkspacePaths.DefaultRelease(@"R:\"),
+            NoEnv, Setup("""{ "TempFolder": "T:\\" }"""));
+        Assert.That(path, Is.EqualTo(@"R:\Apps"));
+    }
+
+    [Test]
+    public void ReleaseApp_IsRepoUnderRelease()
+    {
+        Assert.That(WorkspacePaths.ReleaseApp("MindAttic.Vault"),
+            Is.EqualTo(Path.Combine(WorkspacePaths.Release, "MindAttic.Vault")));
+        Assert.Throws<ArgumentException>(() => WorkspacePaths.ReleaseApp(" "));
+    }
+
     [TestCase(@"D:\Projects\MindAttic\", @"D:\Projects\MindAttic")]
     [TestCase(@" R: ", @"R:\")]
     [TestCase(@"R:\", @"R:\")]

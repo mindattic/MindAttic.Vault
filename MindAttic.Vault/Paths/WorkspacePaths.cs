@@ -3,12 +3,12 @@ using System.Text.Json;
 namespace MindAttic.Vault.Paths;
 
 /// <summary>
-/// The machine's workspace root and Temp folder, chosen at setup (M.ORCH-T2620). The C# twin of
+/// The machine's workspace root, Temp folder and Release folder, chosen at setup (M.ORCH-T2620, MAT-T550). The C# twin of
 /// <c>mindattic-agent-standard\shared\paths.ps1</c>, so every app resolves them the same way. First match wins:
 /// <list type="number">
-///   <item><description>the environment variable (<c>MINDATTIC_WORKSPACE</c>, <c>MINDATTIC_TEMP</c>);</description></item>
-///   <item><description><c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c> (<c>{ Workspace, TempFolder }</c>);</description></item>
-///   <item><description>today's default: <c>D:\Projects\MindAttic</c>, <c>R:\</c>.</description></item>
+///   <item><description>the environment variable (<c>MINDATTIC_WORKSPACE</c>, <c>MINDATTIC_TEMP</c>, <c>MINDATTIC_RELEASE</c>);</description></item>
+///   <item><description><c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c> (<c>{ Workspace, TempFolder, ReleaseFolder }</c>);</description></item>
+///   <item><description>today's default: <c>D:\Projects\MindAttic</c>, <c>R:\</c>, <c>&lt;Temp&gt;\Apps</c>.</description></item>
 /// </list>
 /// Paths come back without a trailing separator, except a drive root (<c>R:\</c>). Nothing is created.
 /// </summary>
@@ -26,6 +26,9 @@ public static class WorkspacePaths
     /// <summary>The Temp folder when neither the environment nor setup.json names one.</summary>
     public const string DefaultTemp = @"R:\";
 
+    /// <summary>Environment variable that names the Release folder.</summary>
+    public const string ReleaseEnvVar = "MINDATTIC_RELEASE";
+
     /// <summary><c>%LOCALAPPDATA%\MindAttic\Setup\setup.json</c>, written by setup.</summary>
     public static string SetupFile =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Setup", "setup.json");
@@ -36,7 +39,23 @@ public static class WorkspacePaths
     /// <summary>The machine's Temp folder (scratch, caches, deployed apps).</summary>
     public static string Temp => Resolve(TempEnvVar, "TempFolder", DefaultTemp, Environment.GetEnvironmentVariable, ReadSetupFile);
 
-    /// <summary>Where deployed apps live: <c>&lt;Temp&gt;\MindAttic\Apps</c>.</summary>
+    /// <summary>
+    /// The Release folder: every app's one deployed Release build, flat, as <c>&lt;Release&gt;\&lt;repo&gt;</c>
+    /// (MAT-T550). <c>MINDATTIC_RELEASE</c>, then setup.json <c>ReleaseFolder</c>, then <c>&lt;Temp&gt;\Apps</c>.
+    /// </summary>
+    public static string Release => Resolve(ReleaseEnvVar, "ReleaseFolder", DefaultRelease(Temp), Environment.GetEnvironmentVariable, ReadSetupFile);
+
+    /// <summary>One app's deployed folder, <c>&lt;Release&gt;\&lt;repo&gt;</c>, e.g. <c>ReleaseApp("MindAttic.Vault")</c>.</summary>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="repo"/> is null/whitespace.</exception>
+    public static string ReleaseApp(string repo)
+    {
+        if (string.IsNullOrWhiteSpace(repo))
+            throw new ArgumentException("Repo name is required.", nameof(repo));
+        return Path.Combine(Release, repo);
+    }
+
+    /// <summary>Where deployed apps lived before MAT-T550: <c>&lt;Temp&gt;\MindAttic\Apps\&lt;repo&gt;\{Debug,Release}</c>.</summary>
+    [Obsolete("Use Release (MAT-T550)")]
     public static string Apps => Path.Combine(Temp, "MindAttic", "Apps");
 
     /// <summary>A repo's folder under the workspace root, e.g. <c>Repo("MindAttic.Vault")</c>.</summary>
@@ -56,6 +75,8 @@ public static class WorkspacePaths
         if (SetupValue(readSetupFile, setupKey) is { } setup) return Normalize(setup);
         return fallback;
     }
+
+    internal static string DefaultRelease(string temp) => Path.Combine(temp, "Apps");
 
     internal static string Normalize(string path)
     {
