@@ -6,11 +6,10 @@
 .DESCRIPTION
     A thin wrapper over the shared deploy-lib.ps1 (Invoke-AppRun, MAT-T299). run.bat beside it (written by
     deploy-lib.ps1's Write-RunBat) opens the same menu on a double-click.
-      1) Redeploy     builds Vault.Desktop.Wpf to R:\MindAttic\Apps\MindAttic.Vault\{Debug,Release}
-                      Debug   framework-dependent (fast rebuilds, the dev/test copy)
-                      Release self-contained single-file win-x64 (no .NET runtime needed)
-      2) Run Debug    R:\...\Debug\MindAttic.Vault.Desktop.Wpf.exe in this console; extra arguments pass through
-      3) Run Release  R:\...\Release\MindAttic.Vault.Desktop.Wpf.exe, started the way a double-click would start it
+      1) Redeploy     builds Vault.Desktop.Wpf Release (self-contained single-file win-x64) flat into
+                      <Release folder>\MindAttic.Vault (R:\Apps\MindAttic.Vault, MAT-T550); Debug isn't deployed
+      2) Run Debug    the repo's Debug build in this console; extra arguments pass through
+      3) Run Release  the deployed MindAttic.Vault.Desktop.Wpf.exe, started the way a double-click would start it
     Picks combine: 13 is Deploy & Run.
 
     Vault's own differences, in the override block below:
@@ -24,7 +23,7 @@
 
 .EXAMPLE
     .\run.ps1                    the menu
-    .\run.ps1 -Redeploy          build and deploy both configs, install the Release copy, register the protocol
+    .\run.ps1 -Redeploy          build and deploy Release, install that copy, register the protocol
     .\run.ps1 -Redeploy -RunRelease -DryRun
 #>
 param(

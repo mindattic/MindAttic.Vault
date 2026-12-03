@@ -54,8 +54,8 @@ edits them in one place instead of a settings screen per app.
 
 - `JsonSettingsStore<T>` loads, saves and updates per-app JSON settings, roaming or local, with sync and async APIs.
 - `VaultPaths` replaces scattered `Path.Combine(APPDATA, "MindAttic", ...)` path math and works cross-platform.
-- `WorkspacePaths` gives the machine's workspace root (`Workspace`, `Repo(name)`), Temp folder (`Temp`) and deployed-apps
-  folder (`Apps`, `<Temp>\MindAttic\Apps`), chosen at setup. First match wins: the `MINDATTIC_WORKSPACE` /
+- `WorkspacePaths` gives the machine's workspace root (`Workspace`, `Repo(name)`), Temp folder (`Temp`) and Release
+  folder (`Release`, `ReleaseApp(name)`, `<Temp>\Apps`, MAT-T550), chosen at setup. First match wins: the `MINDATTIC_WORKSPACE` /
   `MINDATTIC_TEMP` environment variable, then `Workspace` / `TempFolder` in
   `%LOCALAPPDATA%\MindAttic\Setup\setup.json`, then today's defaults (e.g. `D:\Projects\MindAttic`, `R:\`). It is the
   C# twin of `mindattic-agent-standard\shared\paths.ps1`; use it instead of hardcoding either path.
@@ -254,8 +254,8 @@ dotnet pack MindAttic.Vault\MindAttic.Vault.csproj -c Release -o C:\LocalNuGet
 .\run.ps1
 ```
 
-`run.ps1` is the shared deploy-lib menu: Redeploy builds Vault.Desktop.Wpf Debug and Release to
-`R:\MindAttic\Apps\MindAttic.Vault`, and the Release build installs to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` and
+`run.ps1` is the shared deploy-lib menu: Redeploy builds Vault.Desktop.Wpf Release flat into
+`R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550), and the Release build installs to `%LOCALAPPDATA%\MindAttic\Vault.Desktop` and
 registers the `mindattic-vault://` handler. Vault is local-only; `run.ps1` is the only deploy path.
 
 The pre-commit hook (`.githooks/pre-commit`) checks the trusted LLM keys live and blocks a code commit while one is

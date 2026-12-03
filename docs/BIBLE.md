@@ -92,7 +92,7 @@ short-circuits.
 - **`MindAttic.Vault.Desktop.Wpf`** — RFC 0003 ("LAMP"): the one native app (`net10.0-windows`,
   WPF, `<Version>1.0.0</Version>`) where every MindAttic app's settings and keys are edited. Never
   network-exposed (no Kestrel, no WebView, no HTTP server); deployed by `run.ps1` to
-  `R:\MindAttic\Apps\MindAttic.Vault\{Debug,Release}` and installed with the `mindattic-vault://`
+  `R:\Apps\MindAttic.Vault` (the Release folder, MAT-T550) and installed with the `mindattic-vault://`
   handler. References `MindAttic.Vault` and `MindAttic.Vault.Desktop.Core`. Not packable; not part
   of the package.
 - **`MindAttic.Vault.Dashboard`** — the RFC 0001 Blazor LLM-health-monitor app. **Out of scope**:
@@ -158,7 +158,7 @@ short-circuits.
   deliberately roaming so a user clearing an app's local cache can't take its logs with it). Unlike
   a credential bucket, `Logging` is not projected into `IConfiguration` and has no `providers.json`
   — see [M.VALT-§9](#M.VALT-§9).
-- **`WorkspacePaths`** (`Paths/`) — the machine's workspace root, Temp folder and `<Temp>\MindAttic\Apps`, chosen at
+- **`WorkspacePaths`** (`Paths/`) — the machine's workspace root, Temp folder and Release folder (`<Temp>\Apps`), chosen at
   setup (M.ORCH-T2620, M.VALT-T263): `MINDATTIC_WORKSPACE` / `MINDATTIC_TEMP`, then `Workspace` / `TempFolder` in
   `%LOCALAPPDATA%\MindAttic\Setup\setup.json`, then the defaults `D:\Projects\MindAttic` and `R:\`. Returned without a
   trailing separator except a drive root. The C# twin of `mindattic-agent-standard\shared\paths.ps1`.
