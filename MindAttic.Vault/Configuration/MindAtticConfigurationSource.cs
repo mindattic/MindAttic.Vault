@@ -49,6 +49,14 @@ public sealed class MindAtticConfigurationSource : IConfigurationSource
     /// </summary>
     public bool ReloadOnChange { get; set; } = false;
 
+    /// <summary>
+    /// If true (the default), every entry of the <c>Databases</c> bucket surfaces as
+    /// <c>ConnectionStrings:&lt;Name&gt;</c> (see <see cref="Databases.DatabaseRegistry"/>), whatever
+    /// <see cref="Buckets"/> lists. Sources added after this one (environment variables, Key Vault)
+    /// still win, so an explicit <c>ConnectionStrings__&lt;Name&gt;</c> overrides the registry.
+    /// </summary>
+    public bool ProjectDatabases { get; set; } = true;
+
     /// <inheritdoc />
     public IConfigurationProvider Build(IConfigurationBuilder builder) =>
         new MindAtticConfigurationProvider(this);

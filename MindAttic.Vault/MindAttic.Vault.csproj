@@ -15,7 +15,10 @@
          callers can tell a failed read from a missing file; corrupt providers.json/tokens.json are copied aside before a write. -->
     <!-- 9.0.0: Global gains DefaultToDesktop1 (M.VALT-T90), on by default, so a Launcher-hosted watcher
          can keep MindAttic windows off whatever virtual desktop the user is gaming on. -->
-    <Version>9.0.0</Version>
+    <!-- 10.0.0: additive - DatabaseRegistry (Databases bucket, Resolve(name) to a SqlClient connection string) and
+         AddMindAtticVaultFiles projecting each entry as ConnectionStrings:<Name>, an entry's password optionally
+         sealed in a DPAPI passwordFile (M.VALT-T271). -->
+    <Version>10.0.0</Version>
     <PackageId>MindAttic.Vault</PackageId>
     <Title>MindAttic.Vault</Title>
     <Authors>MindAttic</Authors>
@@ -59,6 +62,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.0" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.0" />
+    <!-- DPAPI for a Databases entry's sealed passwordFile (Windows only; M.VALT-T271). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>
 
   <ItemGroup>

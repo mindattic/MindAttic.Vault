@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MindAttic.Vault.Configuration;
 using MindAttic.Vault.Credentials;
+using MindAttic.Vault.Databases;
 using MindAttic.Vault.Paths;
 
 namespace MindAttic.Vault.Desktop.Profiles;
@@ -114,6 +115,9 @@ public static class CredentialGroupCatalog
             "Single tokens by name (github, nuget-org, ...)."),
         new CredentialGroupInfo("Hosting", CredentialStore.ProvidersJsonFile, CredentialGroupShape.Entries, "Hosting",
             "Unity.Multiplayer mp-host cloud credentials: GHCR, AWS, Azure, Fly, GameLift, OCI, VPS and the rendezvous secret."),
+        new CredentialGroupInfo(DatabaseRegistry.Bucket, CredentialStore.ProvidersJsonFile, CredentialGroupShape.Entries, "Databases",
+            "This node's SQL Server databases by name: host, port, database, user, password (or a sealed passwordFile), integratedSecurity, serverCertificate, "
+            + "trustServerCertificate. Apps read each as ConnectionStrings:<Name>."),
     };
 
     private static readonly string[] SecretWords = { "password", "secret", "apikey", "authtoken", "token", "connectionstring", "key", "pepper", "kek", "pfx", "private" };

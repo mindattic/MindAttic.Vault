@@ -2,7 +2,7 @@
 
 MindAttic.Vault is the one home for keys and settings across every MindAttic app. It has two parts:
 
-- **The `MindAttic.Vault` library** (`net9.0;net10.0`, package version 9.0.0, packed to `C:\LocalNuGet`). It gives
+- **The `MindAttic.Vault` library** (`net9.0;net10.0`, package version 10.0.0, packed to `C:\LocalNuGet`). It gives
   every app one `IConfiguration`-backed pipeline for API keys, broker credentials, tokens and per-app settings, with
   `%APPDATA%\MindAttic` as the single local source of truth.
 - **`MindAttic.Vault.Desktop.Wpf`** (version 1.0.0), the one native app where those keys and settings are edited. Every
@@ -166,6 +166,7 @@ The folder name under `%APPDATA%\MindAttic\` equals the config section `MindAtti
 | `Notifications` | `providers.json` | `{ email: { smtpHost, smtpPort, username, password, from }, toEmail }` |
 | `AudioStore` | `providers.json` | `{ provider, container, connectionString }` |
 | `Ftp` | `ftp.json` | `{ host, port, user, password, secure, servername }` (file-only, not projected) |
+| `Databases` | `providers.json` | `{ Name: { host, port?, database, user?, password?, passwordFile?, serverCertificate?, trustServerCertificate?, connectTimeout? } }`, read by `DatabaseRegistry` and projected as `ConnectionStrings:<Name>`. With no `password`, a `passwordFile` (`{ Login, Protected }`, DPAPI-sealed for this Windows user, as the Orchestrator's `mesh db grant` writes it; `%APPDATA%`-style variables expand) supplies it when its `Login` is the entry's `user`; a plain `password` wins. Off Windows or on any failure the password stays empty and `DatabaseRegistry.Warnings` gets one line, never the secret. |
 
 Per-app settings live in `%APPDATA%\MindAttic\<app>\settings.json` (roaming) or `%LOCALAPPDATA%\MindAttic\<app>\`
 (per-machine apps). Shared values every app reaches live on the Global tab.

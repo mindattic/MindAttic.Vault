@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using MindAttic.Vault.Databases;
 
 namespace MindAttic.Vault.Configuration;
 
@@ -92,6 +93,9 @@ internal sealed class MindAtticConfigurationProvider : ConfigurationProvider, ID
             }
         }
 
+        if (source.ProjectDatabases)
+            LoadDatabaseConnectionStrings(data);
+
         Data = data;
 
         // Wire watchers lazily — only after the first successful Load, so a Build
@@ -99,6 +103,22 @@ internal sealed class MindAtticConfigurationProvider : ConfigurationProvider, ID
         if (source.ReloadOnChange)
             EnsureWatchers();
     }
+
+    /// <summary>
+    /// Projects each <c>Databases</c> entry as <c>ConnectionStrings:&lt;Name&gt;</c>. An entry that can't
+    /// build a connection string is skipped, like malformed JSON elsewhere in this provider.
+    /// </summary>
+    private void LoadDatabaseConnectionStrings(IDictionary<string, string?> sink)
+    {
+        var registry = new DatabaseRegistry(Path.Combine(source.EffectiveRoot, DatabaseRegistry.Bucket));
+        foreach (var (name, entry) in registry.Load())
+        {
+            try { sink[$"{ConnectionStringsSection}:{name}"] = registry.ConnectionString(name, entry); }
+            catch (InvalidOperationException) { /* incomplete entry: no connection string */ }
+        }
+    }
+
+    private const string ConnectionStringsSection = "ConnectionStrings";
 
     /// <summary>
     /// Parses a single bucket file (providers.json or tokens.json) and projects every
@@ -194,6 +214,9 @@ internal sealed class MindAtticConfigurationProvider : ConfigurationProvider, ID
             if (string.IsNullOrWhiteSpace(bucket)) continue;
             TryWatch(Path.Combine(source.EffectiveRoot, bucket));
         }
+
+        if (source.ProjectDatabases)
+            TryWatch(Path.Combine(source.EffectiveRoot, DatabaseRegistry.Bucket));
     }
 
     /// <summary>

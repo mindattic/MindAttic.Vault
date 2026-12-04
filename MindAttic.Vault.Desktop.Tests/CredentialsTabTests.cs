@@ -246,10 +246,10 @@ public sealed class CredentialsTabTests
         await main.Credentials.ReloadAsync();
 
         var ids = main.Credentials.Groups.Select(g => g.Info.Id).ToList();
-        Assert.That(ids.Take(7), Is.EqualTo(new[]
+        Assert.That(ids.Take(8), Is.EqualTo(new[]
         {
             "Notifications/providers.json", "Subtitles/providers.json", "AudioStore/providers.json", "Brokers/providers.json",
-            "Ftp/ftp.json", "Tokens/tokens.json", "Hosting/providers.json",
+            "Ftp/ftp.json", "Tokens/tokens.json", "Hosting/providers.json", "Databases/providers.json",
         }));
         Assert.That(ids, Does.Contain("GitHub/tokens.json"));
         Assert.That(ids.Any(i => i.StartsWith("LLM/", StringComparison.Ordinal)), Is.False, "LLM keys are the Keys tab's");

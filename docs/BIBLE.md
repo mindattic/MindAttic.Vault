@@ -82,7 +82,7 @@ appsettings → `AddMindAtticVaultFiles`) → file fallback → null. First non-
 short-circuits.
 
 ### 4.1 Projects
-- **`MindAttic.Vault`** — the published library (`net9.0;net10.0`, `<Version>9.0.0</Version>`,
+- **`MindAttic.Vault`** — the published library (`net9.0;net10.0`, `<Version>10.0.0</Version>`,
   `PackageId=MindAttic.Vault`). The only thing in the NuGet artifact. The csproj `<Version>` is the
   authoritative version; prose never overrides it.
 - **`MindAttic.Vault.Tests`** — NUnit suite (`net10.0`), `InternalsVisibleTo` target. Not packable.
@@ -216,7 +216,7 @@ host that resolves through `Environment.SpecialFolder` never resolves anywhere e
 environment dependency is injectable so each platform branch is tested from any OS.
 
 ## 6. Verified state {#M.VALT-§6}
-- **Versioning:** `MindAttic.Vault.csproj` `<Version>9.0.0</Version>`; `MindAttic.Vault.Desktop.Wpf.csproj`
+- **Versioning:** `MindAttic.Vault.csproj` `<Version>10.0.0</Version>`; `MindAttic.Vault.Desktop.Wpf.csproj`
   `<Version>1.0.0</Version>` — both whole-number compliant
   ([HOUSE-LAW-1](../../MindAttic.HouseRules.md#HOUSE-LAW-1)). The library is packed to the local
   family feed; nuget.org still lists only early 0.x versions (publishing there is the next
@@ -254,6 +254,13 @@ A change is **done** ([HOUSE-LAW-8](../../MindAttic.HouseRules.md#HOUSE-LAW-8)) 
   - `AudioStore` — `providers.json`: `{ provider, container, connectionString }`.
   - `Ftp` — `ftp.json`: one flat FTP(S) record; file-only, read by `FtpCredentialStore`, not
     projected into `IConfiguration`.
+  - `Databases` — `providers.json`: `{ Name: { host, port?, database, user?, password?, passwordFile?,
+    serverCertificate?, trustServerCertificate?, connectTimeout? } }`, read by `DatabaseRegistry`, each entry
+    projected as `ConnectionStrings:<Name>`. An entry without `password` may name a `passwordFile`
+    (`{ Login, Protected }`: lowercase hex of DPAPI CurrentUser-sealed UTF-8, no entropy — the Orchestrator's
+    `mesh db grant` format; `%APPDATA%`-style variables expand); it is used only when `Login` matches the
+    entry's `user` (case-insensitive). A plain `password` wins. Off Windows or on any failure the password
+    stays empty and `DatabaseRegistry.Warnings` records one line, never the secret.
   - `Logging` — **not a credential bucket**: a plain roaming-root folder
     (`%APPDATA%\MindAttic\Logging\<appId>\MindAttic.Log.db`), one subfolder per app, resolved only
     via `VaultPaths.LoggingDbPath(appId)`. No `providers.json`, no `IConfiguration` projection,
