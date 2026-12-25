@@ -398,9 +398,82 @@ here.)
    package; the owner restores it in a fresh project and resolves a key.
 MS-93 is the finished product. The queue runs E6 to E9 top to bottom.
 
-## 8. Change log
+## 8. Electron app
+The owner's direction is that every WPF app is rewritten in Electron (MAT-T732, 2026-12-19). This section is the
+Vault.Desktop part of it: E11, `MindAttic.Vault.Desktop.Electron`, an Electron + React settings and keys app over a
+headless .NET `MindAttic.Vault.Desktop.UiHost`. It is not on a milestone in §7 yet.
+
+- **Shape:** the Electron app uses the shared `@mindattic/electron-*` kit and the UiHost uses
+  `MindAttic.Components.Electron.Host`, over an authenticated loopback connection. Services and view models stay in C#
+  (`MindAttic.Vault.Desktop.Core`), shared with the WPF app. The port follows Agency's `docs/ELECTRON-STANDARD.md`.
+- **Secrets:** no stored secret is ever sent to the renderer, a state patch or a log. Secret fields are write-only
+  (set, replace, clear) and show only whether a value is set and where it comes from. Copy-with-key puts the value on
+  the clipboard from the UiHost.
+- **LAMP:** the Electron app keeps Vault.Desktop's role and RFC 0003 rules: never network-exposed, the one place every
+  setting and key is edited, tabs generated from settings manifests, remembered state, and `mindattic-vault://` and
+  `--app`/`--setting` open requests.
+- **WPF:** `MindAttic.Vault.Desktop.Wpf` keeps building, deploying and running beside the Electron app until the owner
+  signs off the parity check, and is then deleted (F11.9).
+
+### E11. Vault Electron app — M.VALT-T276
+Features are listed in build order.
+
+#### F11.1 Headless Vault model and UiHost — M.VALT-T277
+- **S11.1.1 Vault model runs without WPF** — M.VALT-T278: every service and view model lives in Vault.Desktop.Core
+  with no WPF reference, and the WPF app keeps working on top of it.
+- **S11.1.2 UiHost serves the Vault model** — M.VALT-T289: the UiHost hosts Desktop.Core headless, loopback only, and
+  never puts a secret on the wire.
+- **S11.1.3 Vault Electron app on paper** — M.VALT-T292: this section names the features and stories before code lands.
+
+#### F11.2 Electron app scaffold — M.VALT-T294
+- **S11.2.1 The Electron app starts and connects** — M.VALT-T295: it opens the kit shell with the tab list and starts
+  or reuses the UiHost.
+
+#### F11.3 Profiles and getting started — M.VALT-T298
+- **S11.3.1 Profile picker and notices** — M.VALT-T299: the top bar, profile notice, folder-access warning with Fix
+  and status bar, at parity.
+- **S11.3.2 Get started tab** — M.VALT-T301: at parity.
+- **S11.3.3 Profile setup tab** — M.VALT-T303: at parity.
+
+#### F11.4 Keys and credentials — M.VALT-T305
+- **S11.4.1 Keys tab** — M.VALT-T306: the shared per-provider key lists, at parity.
+- **S11.4.2 Credentials tab** — M.VALT-T308: shared credentials and their per-app assignment, at parity.
+- **S11.4.3 Keys and credits tab** — M.VALT-T311: every provider's status, balance, fix and curl, at parity.
+- **S11.4.4 Dashboard health verdict** — M.VALT-T313: the Vault.Dashboard LLM health verdict shows on the Keys and
+  credits page.
+- **S11.4.5 Dashboard browser build** — M.VALT-T315: a read-only, loopback-only browser build of the health page,
+  served by Vault.Dashboard's host, with no settings or key editing. It goes against §2.2 (the Dashboard and any
+  web-exposed settings surface are never in the product), so it is built only if the owner approves it against that
+  rule.
+
+#### F11.5 Generated app settings tabs — M.VALT-T317
+- **S11.5.1 App settings tab** — M.VALT-T319: a tab per app, generated from its manifest, at parity.
+
+#### F11.6 Desktop integration — M.VALT-T322
+- **S11.6.1 Open requests and single instance** — M.VALT-T323: a second start or a `mindattic-vault://` link opens the
+  running app at the requested tab and setting.
+- **S11.6.2 Remembered state** — M.VALT-T325: the last profile, tab and window come back on start.
+
+#### F11.7 Build and release beside WPF — M.VALT-T327
+- **S11.7.1 Electron ships beside WPF** — M.VALT-T328: the Release build and deploy put the Electron app and the
+  UiHost beside `MindAttic.Vault.Desktop.exe`.
+
+#### F11.8 Parity check and default switch — M.VALT-T331
+- **S11.8.1 Parity recorded** — M.VALT-T332: a check of every tab, notice, request and shortcut is recorded.
+- **S11.8.2 Electron is the default** — M.VALT-T334: after the parity record, app cogs and `mindattic-vault://` open
+  the Electron app.
+
+#### F11.9 Callers and contract, then retiring WPF
+- **Callers and contract** — M.VALT-T337 (no stories): every caller of the WPF app is listed in
+  `docs/ELECTRON-PORT.md` as kept, repointed or shimmed, and the Electron app's `contract.ts`, with its generated C#,
+  declares every method and state path the WPF UI needs.
+- **Retire the WPF app** — M.VALT-T339 (no stories): after the parity sign-off, the WPF app, its tests and its
+  `MindAttic.Components.Wpf` reference are deleted.
+
+## 9. Change log
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from README, BIBLE, RFC 0003, lamp-migration.md, the code and the ticket history; built work recorded as closed epics E1–E5 (M.VALT-T164..T194); 21 per-test failure tickets merged into three fixes under the new epic E8; nuget.org publish (README's one stated limitation, and a prerequisite of Legion's nuget.org release) is the second and final milestone, MS-93 (E9, M.VALT-T195..T199). The docs define no other finished-product work. | MAT-T367 |
 | 2026-11-30 | MAT-T462 single-source pass: 7 renamed (E6 to an outcome, E8 to the closing "Vault Desktop 1.0 released" epic, F10.1, F10.3 and the E7/E8 features), 1 bucket dissolved (M.VALT-T130 into E6), 11 requires added (4 cross-repo: Legion, Prose), MS-26's missing polish-and-release feature added (M.VALT-T215/T216), device-provisioning story added for Hardware.Claudia (M.VALT-T217) | MAT-T463 |
 | 2026-11-30 | E10 Vault owns every credential: LLM Health Dashboard, every major provider cataloged (Artificial Analysis top 10 + tier 2), Vault the only key source for Legion and every app (owner request) | M.VALT-T200 |
+| 2026-12-24 | Electron app section added (§8, E11): the epic's features and stories with their ticket IDs | M.VALT-T293 |
